@@ -58,109 +58,105 @@ public class BookingService {
         return Optional.of(booking);
     }
 
-    public Optional<Booking> getByCustomerId(Long customerId) {
+    public List<Booking> getByCustomerId(Long customerId) {
         if (customerId == null || customerId < 1) {
             throw new IllegalArgumentException();
         }
 
-        Optional<Booking> booking = bookingRepository.getByCustomerID(customerId);
-
-        if (booking.isEmpty()) throw new BookingNotFoundException(customerId);
-
-        return booking;
+        return bookingRepository.getByCustomerID(customerId);
     }
 
-    public Optional<Booking> getByScreeningId(Long screeningId) {
+    public List<Booking> getByScreeningId(Long screeningId) {
         if (screeningId == null || screeningId < 1) {
             throw new IllegalArgumentException();
         }
 
-        Optional<Booking> booking = bookingRepository.getByScreeningId(screeningId);
-
-        if (booking.isEmpty()) throw new BookingNotFoundException(screeningId);
-
-        return booking;
+        return bookingRepository.getByScreeningId(screeningId);
     }
 
-    public synchronized CreateBookingResponse addBooking(CreateBookingRequest request) {
+    public CreateBookingResponse addBooking(CreateBookingRequest request) {
         if (request == null) throw new IllegalArgumentException();
 
-        Customer customer = customerRepository.getById(request.getCustomerId())
-                .orElseThrow(() -> new CustomerNotFoundException(request.getCustomerId()));
-        Screening screening = screeningRepository.getById(request.getScreeningId())
-                .orElseThrow(() -> new ScreeningNotFoundException(request.getScreeningId()));
+        synchronized (screeningRepository) {
 
-        if (!customer.isActive()) throw new InactiveCustomerException("Customer: "
-                + request.getCustomerId() + " is currently inactive");
+            Customer customer = customerRepository.getById(request.getCustomerId())
+                    .orElseThrow(() -> new CustomerNotFoundException(request.getCustomerId()));
+            Screening screening = screeningRepository.getById(request.getScreeningId())
+                    .orElseThrow(() -> new ScreeningNotFoundException(request.getScreeningId()));
 
-        if (!screening.isActive()) throw new InactiveScreeningException("Screening: "
-                + request.getScreeningId() + " is currently inactive");
+            if (!customer.isActive()) throw new InactiveCustomerException("Customer: "
+                    + request.getCustomerId() + " is currently inactive");
 
-        if (!screening.getStartAt().isAfter(LocalDateTime.now(clock))) {
-            throw new ScreeningAlreadyStartedException(screening.getStartAt());
+            if (!screening.isActive()) throw new InactiveScreeningException("Screening: "
+                    + request.getScreeningId() + " is currently inactive");
+
+            if (!screening.getStartAt().isAfter(LocalDateTime.now(clock))) {
+                throw new ScreeningAlreadyStartedException(screening.getStartAt());
+            }
+
+            Hall hall = hallRepository.getById(screening.getHallId())
+                    .orElseThrow(() -> new HallNotFoundException(screening.getHallId()));
+
+            if (!hall.isActive()) throw new InactiveHallException("Hall: "
+                    + screening.getHallId() + " is currently inactive");
+
+            if (request.getSeats() == null || request.getSeats().isEmpty() ||
+                    !request.getSeats().stream().allMatch(s -> isSeatValidInHall(s, hall)))
+                throw new InvalidSeatException();
+
+            Set<String> seats = new HashSet<>(request.getSeats());
+
+            if (seats.size() != request.getSeats().size()) {
+                throw new DuplicateSeatException("the given reservation contains duplicate seats");
+            }
+
+            boolean isReserved = bookingRepository.getAll()
+                    .stream()
+                    .filter(b -> Objects.equals(b.getScreeningId(), request.getScreeningId())
+                            && b.getStatus() == BookingStatus.ACTIVE)
+                    .flatMap(b -> b.getSeats().stream())
+                    .anyMatch(occupiedSeat -> request.getSeats().contains(occupiedSeat));
+
+            if (isReserved) throw new SeatAlreadyBookedException();
+
+            BigDecimal totalPrice = screening.getPrice()
+                    .multiply(BigDecimal.valueOf(request.getSeats().size()));
+
+            Booking booking = request.toEntity();
+
+            booking.setTotalPrice(totalPrice);
+            booking.setCreateAt(LocalDateTime.now(clock));
+            booking.setStatus(BookingStatus.ACTIVE);
+
+            Booking savedBooking = bookingRepository.addBooking(booking);
+
+            return CreateBookingResponse.fromEntity(savedBooking);
         }
-
-        Hall hall = hallRepository.getById(screening.getHallId())
-                .orElseThrow(() -> new HallNotFoundException(screening.getHallId()));
-
-        if (!hall.isActive()) throw new InactiveHallException("Hall: "
-                + screening.getHallId() + " is currently inactive");
-
-        boolean isValid = request.getSeats().stream().allMatch(s -> isSeatValidInHall(s, hall));
-
-        if (!isValid) {
-            throw new InvalidSeatException();
-        }
-
-        Set<String> seats = new HashSet<>(request.getSeats());
-
-        if (seats.size() != request.getSeats().size()) {
-            throw new DuplicateSeatException("the given reservation contains duplicate seats");
-        }
-
-        boolean isReserved = bookingRepository.getAll()
-                .stream()
-                .filter(b -> Objects.equals(b.getScreeningId(), request.getScreeningId())
-                        && b.getStatus() == BookingStatus.ACTIVE)
-                .flatMap(b -> b.getSeats().stream())
-                .anyMatch(occupiedSeat -> request.getSeats().contains(occupiedSeat));
-
-        if (isReserved) throw new SeatAlreadyBookedException();
-
-        BigDecimal totalPrice = screening.getPrice()
-                .multiply(BigDecimal.valueOf(request.getSeats().size()));
-
-        Booking booking = request.toEntity();
-
-        booking.setTotalPrice(totalPrice);
-        booking.setCreateAt(LocalDateTime.now(clock));
-        booking.setStatus(BookingStatus.ACTIVE);
-
-        Booking savedBooking = bookingRepository.addBooking(booking);
-
-        return CreateBookingResponse.fromEntity(savedBooking);
     }
 
     public CancelBookingResponse cancelBooking(Long bookingId) {
-        Booking booking = bookingRepository.getById(bookingId)
-                .orElseThrow(() -> new BookingNotFoundException(bookingId));
 
-        if (booking.getStatus() == BookingStatus.CANCELLED)
-            throw new BookingAlreadyCancelledException(booking);
+        synchronized (screeningRepository) {
+            Booking booking = bookingRepository.getById(bookingId)
+                    .orElseThrow(() -> new BookingNotFoundException(bookingId));
 
-        Screening screening = screeningRepository.getById(booking.getScreeningId())
-                .orElseThrow(() -> new ScreeningNotFoundException(booking.getScreeningId()));
+            if (booking.getStatus() == BookingStatus.CANCELLED)
+                throw new BookingAlreadyCancelledException(booking);
 
-        if (!screening.getStartAt().isAfter(LocalDateTime.now(clock)))
-            throw new ScreeningAlreadyStartedException(screening.getStartAt());
+            Screening screening = screeningRepository.getById(booking.getScreeningId())
+                    .orElseThrow(() -> new ScreeningNotFoundException(booking.getScreeningId()));
 
-        booking.setStatus(BookingStatus.CANCELLED);
-        booking.setCancelledAt(LocalDateTime.now(clock));
+            if (!screening.getStartAt().isAfter(LocalDateTime.now(clock)))
+                throw new ScreeningAlreadyStartedException(screening.getStartAt());
 
-        Booking updatedBooking = bookingRepository.cancelBooking(bookingId, booking)
-                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+            booking.setStatus(BookingStatus.CANCELLED);
+            booking.setCancelledAt(LocalDateTime.now(clock));
 
-        return CancelBookingResponse.fromEntity(updatedBooking);
+            Booking updatedBooking = bookingRepository.cancelBooking(bookingId, booking)
+                    .orElseThrow(() -> new BookingNotFoundException(bookingId));
+
+            return CancelBookingResponse.fromEntity(updatedBooking);
+        }
     }
 
     private boolean isSeatValidInHall(String seat, Hall hall) {

@@ -122,32 +122,41 @@ public class BookingControllerTest {
     }
 
     @Test
-    void getByCustomerId_shouldReturnOk_whenBookingExists() {
+    void getByCustomerId_shouldReturnListOdBookings() {
         Booking booking = createBooking();
 
-        when(bookingService.getByCustomerId(booking.getId())).thenReturn(Optional.of(booking));
+        when(bookingService.getByCustomerId(booking.getCustomerId())).thenReturn(List.of(
+                new Booking(
+                1L,
+                1L,
+                1L,
+                List.of("A1", "A2", "A3"),
+                BigDecimal.valueOf(120.00),
+                LocalDateTime.of(2026, 11, 15, 10, 0),
+                null,
+                BookingStatus.ACTIVE
+        ),
+                new Booking(
+                        2L,
+                        1L,
+                        1L,
+                        List.of("B1", "B2"),
+                        BigDecimal.valueOf(80.00),
+                        LocalDateTime.of(2026, 11, 15, 11, 30),
+                        null,
+                        BookingStatus.ACTIVE
+                )));
 
-        ResponseEntity<Booking> response = bookingController.getByCustomerId(booking.getCustomerId());
+        List<Booking> bookings = bookingController.getByCustomerId(booking.getCustomerId());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(booking);
+        assertNotNull(bookings);
+        assertFalse(bookings.isEmpty());
+        assertEquals(2, bookings.size());
+
 
         verify(bookingService).getByCustomerId(booking.getId());
     }
 
-
-    @Test
-    void getByCustomerId_shouldReturnStatusNotFound_whenBookingDoesNotExist() {
-        Long incorrectId = 12L;
-
-        when(bookingService.getByCustomerId(incorrectId)).thenReturn(Optional.empty());
-
-        ResponseEntity<Booking> response = bookingController.getByCustomerId(incorrectId);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        verify(bookingService).getByCustomerId(incorrectId);
-    }
 
     @Test
     void getByCustomerId_shouldThrowBookingNotFoundException_whenBookingDoesNotExist() {
@@ -172,32 +181,40 @@ public class BookingControllerTest {
     }
 
     @Test
-    void getByScreeningId_shouldReturnOk_whenBookingExists() {
+    void getByScreeningId_shouldReturnListOfBookings() {
         Booking booking = createBooking();
 
-        when(bookingService.getByScreeningId(booking.getScreeningId())).thenReturn(Optional.of(booking));
+        when(bookingService.getByScreeningId(booking.getScreeningId())).thenReturn(List.of(
+                new Booking(
+                        1L,
+                        1L,
+                        1L,
+                        List.of("A1", "A2", "A3"),
+                        BigDecimal.valueOf(120.00),
+                        LocalDateTime.of(2026, 11, 15, 10, 0),
+                        null,
+                        BookingStatus.ACTIVE
+                ),
+                new Booking(
+                        2L,
+                        2L,
+                        1L,
+                        List.of("B1", "B2"),
+                        BigDecimal.valueOf(80.00),
+                        LocalDateTime.of(2026, 11, 15, 11, 30),
+                        null,
+                        BookingStatus.ACTIVE
+                )));
 
-        ResponseEntity<Booking> response = bookingController.getByScreeningId(booking.getScreeningId());
+        List<Booking> bookings = bookingController.getByScreeningId(booking.getScreeningId());
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(booking);
+        assertNotNull(bookings);
+        assertFalse(bookings.isEmpty());
+        assertEquals(2, bookings.size());
 
         verify(bookingService).getByScreeningId(booking.getId());
     }
 
-
-    @Test
-    void getByScreeningId_shouldReturnStatusNotFound_whenBookingDoesNotExist() {
-        Long incorrectId = 12L;
-
-        when(bookingService.getByScreeningId(incorrectId)).thenReturn(Optional.empty());
-
-        ResponseEntity<Booking> response = bookingController.getByScreeningId(incorrectId);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        verify(bookingService).getByScreeningId(incorrectId);
-    }
 
     @Test
     void getByScreeningId_shouldThrowBookingNotFoundException_whenBookingDoesNotExist() {

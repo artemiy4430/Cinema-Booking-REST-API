@@ -11,9 +11,9 @@ public interface BookingRepository {
 
     Optional<Booking> getById(Long id);
 
-    Optional<Booking> getByCustomerID(Long customerId);
+    List<Booking> getByCustomerID(Long customerId);
 
-    Optional<Booking> getByScreeningId(Long screeningId);
+    List<Booking> getByScreeningId(Long screeningId);
 
     Booking addBooking(Booking booking);
 

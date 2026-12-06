@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.controller;
 
+import jakarta.validation.Valid;
 import main.cinemabookingrestapi.dto.hall.CreateHallRequest;
 import main.cinemabookingrestapi.dto.hall.HallResponse;
 import main.cinemabookingrestapi.dto.hall.UpdateHallRequest;
@@ -31,20 +32,20 @@ public class HallController {
     }
 
     @PostMapping
-    public ResponseEntity<HallResponse> addHall(@RequestBody CreateHallRequest request) {
+    public ResponseEntity<HallResponse> addHall(@Valid @RequestBody CreateHallRequest request) {
         HallResponse response = hallService.addHall(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/{id}")
-    public ResponseEntity<HallResponse> updateHall(@PathVariable Long id, @RequestBody UpdateHallRequest request) {
+    public ResponseEntity<HallResponse> updateHall(@PathVariable Long id, @Valid @RequestBody UpdateHallRequest request) {
         HallResponse response = hallService.updateHall(id, request);
 
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
     }
 
-    @DeleteMapping("{/id}")
+    @DeleteMapping("/{id}")
     public ResponseEntity<Void> removeHall(@PathVariable Long id) {
         hallService.removeHall(id);
 

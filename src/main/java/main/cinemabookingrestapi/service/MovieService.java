@@ -37,7 +37,7 @@ public class MovieService {
         return movieRepository.getById(id);
     }
 
-    public MovieResponse addMovie(CreateMovieRequest request) {
+    public synchronized MovieResponse addMovie(CreateMovieRequest request) {
         if (request == null) throw new IllegalArgumentException();
 
         List<Movie> movies = movieRepository.getAll();
@@ -58,10 +58,17 @@ public class MovieService {
         return MovieResponse.fromEntity(savedMovie);
     }
 
-    public MovieResponse updateMovie(Long id, UpdateMovieRequest request) {
+    public synchronized MovieResponse updateMovie(Long id, UpdateMovieRequest request) {
         if (request == null) throw new IllegalArgumentException();
 
         Movie movie = movieRepository.getById(id).orElseThrow(() -> new MovieNotFoundException(id));
+        List<Movie> movies = movieRepository.getAll();
+
+        boolean isPresent = movies.stream()
+                .filter(m -> !Objects.equals(m.getId(), id))
+                .anyMatch(m -> Objects.equals(m.getTitle(), request.getTitle()));
+
+        if (isPresent) throw new MovieAlreadyExistsException();
 
         Movie updatedMovie = movieRepository.updateMovie(id, request.updateMovie(movie))
                 .orElseThrow(() -> new MovieNotFoundException(id));
@@ -72,16 +79,19 @@ public class MovieService {
     public void removeMovie(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
-        Movie movie = movieRepository.getById(id)
-                .orElseThrow(() -> new MovieNotFoundException(id));
+        synchronized (movieRepository) {
 
-        boolean isAnyScreeningContainsMovie = screeningRepository.getAll()
-                .stream()
-                .anyMatch(s -> Objects.equals(s.getMovieId(), id));
+            Movie movie = movieRepository.getById(id)
+                    .orElseThrow(() -> new MovieNotFoundException(id));
 
-        if (isAnyScreeningContainsMovie) throw new MovieIsPresentInScreeningException(id);
+            boolean isAnyScreeningContainsMovie = screeningRepository.getAll()
+                    .stream()
+                    .anyMatch(s -> Objects.equals(s.getMovieId(), id));
 
-        movieRepository.removeMovie(id);
+            if (isAnyScreeningContainsMovie) throw new MovieIsPresentInScreeningException(id);
+
+            movieRepository.removeMovie(id);
+        }
     }
 
     public List<MovieResponse> getFilteredMovies(MovieFilterRequest request) {

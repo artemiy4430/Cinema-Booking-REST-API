@@ -145,6 +145,7 @@ public class JsonCustomerRepositoryTest {
     void updateCustomer_shouldReturnOptionalOfUpdatedCustomer() {
         Customer customer = createCustomer();
         repository.addCustomer(customer);
+
         Customer updatedCustomer = new Customer(
                 customer.getId(),
                 "Ivan",
@@ -159,6 +160,10 @@ public class JsonCustomerRepositoryTest {
         assertTrue(customerOptional.isPresent());
         assertEquals(updatedCustomer.getId(), customerOptional.get().getId());
         assertEquals(updatedCustomer.getEmail(), customerOptional.get().getEmail());
+
+        Optional<Customer> fromFile = repository.getById(customer.getId());
+        assertTrue(fromFile.isPresent());
+        assertEquals("ivanovskyi@gmail.com", fromFile.get().getEmail());
     }
 
     @Test

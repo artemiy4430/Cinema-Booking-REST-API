@@ -20,6 +20,7 @@ import main.cinemabookingrestapi.repository.MovieRepository;
 import main.cinemabookingrestapi.repository.ScreeningRepository;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -57,41 +58,45 @@ public class ScreeningService {
         return Optional.of(screening);
     }
 
-    public synchronized ScreeningResponse addScreening(CreateScreeningRequest request) {
+    public ScreeningResponse addScreening(CreateScreeningRequest request) {
         if (request == null || request.getHallId() == null
-                || request.getMovieId() == null || request.getStartAt() == null) throw new IllegalArgumentException();
+                || request.getMovieId() == null || request.getStartAt() == null || request.getPrice() == null
+                || request.getPrice().compareTo(BigDecimal.ZERO) <= 0) throw new IllegalArgumentException();
 
-        Movie movie = movieRepository
-                .getById(request.getMovieId()).orElseThrow(() -> new MovieNotFoundException(request.getMovieId()));
+        synchronized (movieRepository) {
 
-        if (!movie.isActive()) throw new InactiveMovieException("given movie is inactive");
+            Movie movie = movieRepository
+                    .getById(request.getMovieId()).orElseThrow(() -> new MovieNotFoundException(request.getMovieId()));
 
-        Hall hall = hallRepository.getById(request.getHallId())
-                .orElseThrow(() -> new HallNotFoundException(request.getHallId()));
+            if (!movie.isActive()) throw new InactiveMovieException("given movie is inactive");
 
-        if (!hall.isActive()) throw new InactiveHallException("given hall is inactive");
+            Hall hall = hallRepository.getById(request.getHallId())
+                    .orElseThrow(() -> new HallNotFoundException(request.getHallId()));
 
-        if (request.getStartAt().isBefore(LocalDateTime.now(clock)))
-            throw new ScreeningAlreadyStartedException(request.getStartAt());
+            if (!hall.isActive()) throw new InactiveHallException("given hall is inactive");
 
-        LocalDateTime endAt = request.getStartAt().plusMinutes(movie.getDurationMinutes());
-        List<Screening> screenings = screeningRepository.getAll();
+            if (request.getStartAt().isBefore(LocalDateTime.now(clock)) || request.getStartAt().equals(LocalDateTime.now(clock)))
+                throw new ScreeningAlreadyStartedException(request.getStartAt());
 
-        boolean isScreeningTimeOverlapping = screenings.stream()
-                .filter(Screening::isActive)
-                .filter(s -> Objects.equals(s.getHallId(), request.getHallId()))
-                .anyMatch(s -> s.getEndAt().isAfter(request.getStartAt()) && s.getStartAt().isBefore(endAt));
+            LocalDateTime endAt = request.getStartAt().plusMinutes(movie.getDurationMinutes());
+            List<Screening> screenings = screeningRepository.getAll();
 
-        if (isScreeningTimeOverlapping) throw new ScreeningOverlapException(request.getStartAt());
+            boolean isScreeningTimeOverlapping = screenings.stream()
+                    .filter(Screening::isActive)
+                    .filter(s -> Objects.equals(s.getHallId(), request.getHallId()))
+                    .anyMatch(s -> s.getEndAt().isAfter(request.getStartAt()) && s.getStartAt().isBefore(endAt));
 
-        Screening screening = request.toEntity();
+            if (isScreeningTimeOverlapping) throw new ScreeningOverlapException(request.getStartAt());
 
-        screening.setEndAt(endAt);
-        screening.setActive(true);
+            Screening screening = request.toEntity();
 
-        Screening savedScreening = screeningRepository.addScreening(screening);
+            screening.setEndAt(endAt);
+            screening.setActive(true);
 
-        return ScreeningResponse.fromEntity(savedScreening);
+            Screening savedScreening = screeningRepository.addScreening(screening);
+
+            return ScreeningResponse.fromEntity(savedScreening);
+        }
     }
 
     public List<ScreeningResponse> getFilteredScreenings(ScreeningFilterRequest request) {
@@ -101,7 +106,7 @@ public class ScreeningService {
         if (request.getHallId().isPresent() || request.getMovieId().isPresent()
                 || request.getIsActive().isPresent() || request.getStartAt().isPresent()) {
             screenings = screenings.stream().filter(s -> request.getMovieId().isEmpty()
-                    || Objects.equals(s.getMovieId(), request.getMovieId().get()))
+                            || Objects.equals(s.getMovieId(), request.getMovieId().get()))
                     .filter(s -> request.getHallId().isEmpty()
                             || Objects.equals(s.getHallId(), request.getHallId().get()))
                     .filter(s -> request.getStartAt().isEmpty()

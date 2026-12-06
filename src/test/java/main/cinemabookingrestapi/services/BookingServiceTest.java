@@ -105,7 +105,7 @@ public class BookingServiceTest {
     void getById_shouldThrowBookingNotFoundException_whenBookingIsNotFound() {
         Long incorrectId = 12L;
 
-        when(bookingRepository.getById(incorrectId)).thenThrow(new BookingNotFoundException(incorrectId));
+        when(bookingRepository.getById(incorrectId)).thenReturn(Optional.empty());
 
         assertThrows(BookingNotFoundException.class, () -> {
             bookingService.getById(incorrectId);
@@ -133,31 +133,38 @@ public class BookingServiceTest {
     }
 
     @Test
-    void getByCustomerId_shouldReturnOptionalOfBooking() {
+    void getByCustomerId_shouldReturnListOfBookings() {
         Booking booking = createBooking();
 
-        when(bookingRepository.getByCustomerID(booking.getCustomerId())).thenReturn(Optional.of(booking));
+        when(bookingRepository.getByCustomerID(booking.getCustomerId())).thenReturn(List.of(
+                new Booking(
+                        1L,
+                        1L,
+                        1L,
+                        List.of("A1", "A2", "A3"),
+                        BigDecimal.valueOf(120.00),
+                        LocalDateTime.of(2026, 11, 15, 10, 0),
+                        null,
+                        BookingStatus.ACTIVE
+                ),
+                new Booking(
+                        2L,
+                        1L,
+                        1L,
+                        List.of("B1", "B2"),
+                        BigDecimal.valueOf(80.00),
+                        LocalDateTime.of(2026, 11, 15, 11, 30),
+                        null,
+                        BookingStatus.ACTIVE
+                )));
 
-        Optional<Booking> bookingOptional = bookingService.getByCustomerId(booking.getCustomerId());
+        List<Booking> bookings = bookingService.getByCustomerId(booking.getCustomerId());
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isPresent());
-        assertEquals(booking.getCustomerId(), bookingOptional.get().getCustomerId());
+        assertNotNull(bookings);
+        assertFalse(bookings.isEmpty());
+        assertEquals(2, bookings.size());
 
         verify(bookingRepository).getByCustomerID(booking.getCustomerId());
-    }
-
-    @Test
-    void getCustomerById_shouldThrowBookingNotFoundException_whenBookingIsNotFound() {
-        Long incorrectCustomerId = 12L;
-
-        when(bookingRepository.getByCustomerID(incorrectCustomerId)).thenThrow(new BookingNotFoundException(incorrectCustomerId));
-
-        assertThrows(BookingNotFoundException.class, () -> {
-            bookingService.getByCustomerId(incorrectCustomerId);
-        });
-
-        verify(bookingRepository).getByCustomerID(anyLong());
     }
 
     @Test
@@ -180,31 +187,38 @@ public class BookingServiceTest {
 
 
     @Test
-    void getScreeningById_shouldReturnOptionalOfBooking() {
+    void getScreeningById_shouldReturnListOfBookings() {
         Booking booking = createBooking();
 
-        when(bookingRepository.getByScreeningId(booking.getScreeningId())).thenReturn(Optional.of(booking));
+        when(bookingRepository.getByScreeningId(booking.getScreeningId())).thenReturn(List.of(
+                new Booking(
+                        1L,
+                        1L,
+                        1L,
+                        List.of("A1", "A2", "A3"),
+                        BigDecimal.valueOf(120.00),
+                        LocalDateTime.of(2026, 11, 15, 10, 0),
+                        null,
+                        BookingStatus.ACTIVE
+                ),
+                new Booking(
+                        2L,
+                        2L,
+                        1L,
+                        List.of("B1", "B2"),
+                        BigDecimal.valueOf(80.00),
+                        LocalDateTime.of(2026, 11, 15, 11, 30),
+                        null,
+                        BookingStatus.ACTIVE
+                )));
 
-        Optional<Booking> bookingOptional = bookingService.getByScreeningId(booking.getScreeningId());
+        List<Booking> bookings = bookingService.getByScreeningId(booking.getScreeningId());
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isPresent());
-        assertEquals(booking.getScreeningId(), bookingOptional.get().getScreeningId());
+        assertNotNull(bookings);
+        assertFalse(bookings.isEmpty());
+        assertEquals(2, bookings.size());
 
         verify(bookingRepository).getByScreeningId(booking.getScreeningId());
-    }
-
-    @Test
-    void getScreeningById_shouldThrowBookingNotFoundException_whenBookingIsNotFound() {
-        Long incorrectScreeningId = 12L;
-
-        when(bookingRepository.getByScreeningId(incorrectScreeningId)).thenThrow(new BookingNotFoundException(incorrectScreeningId));
-
-        assertThrows(BookingNotFoundException.class, () -> {
-            bookingService.getByScreeningId(incorrectScreeningId);
-        });
-
-        verify(bookingRepository).getByScreeningId(anyLong());
     }
 
     @Test
@@ -239,6 +253,7 @@ public class BookingServiceTest {
         when(screeningRepository.getById(request.getScreeningId())).thenReturn(Optional.of(screening));
         when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(hall));
         when(bookingRepository.getAll()).thenReturn(Collections.emptyList());
+
         when(bookingRepository.addBooking(any(Booking.class))).thenAnswer(invocation ->
                 invocation.getArgument(0)); // мок вернёт ровно тот Booking, который сервис сам собрал внутри addBooking
 
@@ -259,9 +274,11 @@ public class BookingServiceTest {
         Booking savedBooking = bookingCaptor.getValue();
 
         assertNotNull(savedBooking);
-        assertEquals(savedBooking.getStatus(), response.getStatus());
+        assertEquals(BookingStatus.ACTIVE, response.getStatus());
         assertEquals(savedBooking.getCreateAt(), response.getCreateAt());
         assertEquals(savedBooking.getTotalPrice(), response.getTotalPrice());
+        assertEquals(savedBooking.getTotalPrice(),
+                screening.getPrice().multiply(BigDecimal.valueOf(request.getSeats().size())));
     }
 
 

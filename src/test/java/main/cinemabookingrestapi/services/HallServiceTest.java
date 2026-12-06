@@ -149,7 +149,7 @@ public class HallServiceTest {
         Hall existingHall = createHall();
         existingHall.setId(12L);
         UpdateHallRequest request = new UpdateHallRequest("Gold Hall", 10, 14);
-        Hall updatedHall = new Hall(12L, "Gold Hall", 10, 14, true);
+        Hall updatedHall = request.updateHall(existingHall);
         List<Screening> screenings = createScreeningList();
 
         when(hallRepository.getById(12L)).thenReturn(Optional.of(existingHall));
@@ -230,6 +230,29 @@ public class HallServiceTest {
 
         assertThrows(IllegalArgumentException.class, () -> hallService.updateHall(1L, request));
 
+        verify(hallRepository).updateHall(eq(1L), any(Hall.class));
+    }
+
+    @Test
+    void updateHall_shouldUpdateSuccessfully_whenNameIsNotChanged() {
+        Hall existingHall = new Hall(1L, "Red Hall", 8, 12, true);
+        Hall anotherHall = new Hall(2L, "Blue Hall", 10, 10, true);
+        UpdateHallRequest request = new UpdateHallRequest("Red Hall", 12, 15);
+        Hall updatedHall = new Hall(1L, "Red Hall", 12, 15, true);
+
+        when(hallRepository.getById(1L)).thenReturn(Optional.of(existingHall));
+        when(hallRepository.getAll()).thenReturn(List.of(existingHall, anotherHall));
+        when(hallRepository.updateHall(eq(1L), any(Hall.class))).thenReturn(Optional.of(updatedHall));
+
+        HallResponse response = hallService.updateHall(1L, request);
+
+        assertNotNull(response);
+        assertEquals("Red Hall", response.getName());
+        assertEquals(12, response.getRows());
+        assertEquals(15, response.getSeatsPerRows());
+
+        verify(hallRepository).getById(1L);
+        verify(hallRepository).getAll();
         verify(hallRepository).updateHall(eq(1L), any(Hall.class));
     }
 

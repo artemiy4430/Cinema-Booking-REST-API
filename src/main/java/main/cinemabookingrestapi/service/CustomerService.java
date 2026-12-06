@@ -42,7 +42,7 @@ public class CustomerService {
         return Optional.of(customer);
     }
 
-    public CustomerResponse addCustomer(CreateCustomerRequest request) {
+    public synchronized CustomerResponse addCustomer(CreateCustomerRequest request) {
         if (request == null) throw new IllegalArgumentException();
         List<Customer> customers = customerRepository.getAll();
 
@@ -61,7 +61,7 @@ public class CustomerService {
         return CustomerResponse.fromEntity(savedCustomer);
     }
 
-    public CustomerResponse updateCustomer(Long id, UpdateCustomerRequest request) {
+    public synchronized CustomerResponse updateCustomer(Long id, UpdateCustomerRequest request) {
         if (request == null || id == null || id < 0) throw new IllegalArgumentException();
 
         Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));

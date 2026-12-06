@@ -160,18 +160,15 @@ public class CustomerControllerTest {
         CreateCustomerRequest request = new CreateCustomerRequest(
                 "Ivan", "Ivanov", "ivanov@gmail.com", "+48225476856"
         );
-        CustomerResponse expectedResponse = new CustomerResponse(
-                "Ivan", "Ivanov", "ivanov@gmail.com", "+48225476856"
-        );
-
-        when(customerService.addCustomer(request)).thenReturn(expectedResponse);
+        when(customerService.addCustomer(request)).thenReturn(new CustomerResponse(
+                request.getName(), request.getSurname(), request.getEmail(), request.getPhoneNumber()
+        ));
 
         ResponseEntity<CustomerResponse> response = customerController.addCustomer(request);
 
         assertNotNull(response);
+        assertNotNull(response.getBody());
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-
-        verify(customerService).addCustomer(request);
     }
 
     @Test

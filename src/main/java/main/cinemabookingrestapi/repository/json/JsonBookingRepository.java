@@ -33,13 +33,13 @@ public class JsonBookingRepository extends JsonRepository<Booking> implements Bo
     }
 
     @Override
-    public synchronized Optional<Booking> getByCustomerID(Long customerId) {
-        return readEntities().stream().filter(b -> Objects.equals(b.getCustomerId(), customerId)).findFirst();
+    public synchronized List<Booking> getByCustomerID(Long customerId) {
+        return readEntities().stream().filter(b -> Objects.equals(b.getCustomerId(), customerId)).toList();
     }
 
     @Override
-    public Optional<Booking> getByScreeningId(Long screeningId) {
-        return readEntities().stream().filter(b -> Objects.equals(b.getScreeningId(), screeningId)).findFirst();
+    public List<Booking> getByScreeningId(Long screeningId) {
+        return readEntities().stream().filter(b -> Objects.equals(b.getScreeningId(), screeningId)).toList();
     }
 
     @Override

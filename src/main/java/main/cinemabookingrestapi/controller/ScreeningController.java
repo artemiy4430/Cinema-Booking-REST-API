@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.controller;
 
+import jakarta.validation.Valid;
 import main.cinemabookingrestapi.dto.screening.CreateScreeningRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningFilterRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningResponse;
@@ -23,10 +24,10 @@ public class ScreeningController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ScreeningResponse>> getMovies(@RequestBody(required = false) Long movieId,
-                                                             @RequestBody(required = false) Long hallId,
-                                                             @RequestBody(required = false) LocalDateTime startAt,
-                                                             @RequestBody(required = false) Boolean isActive
+    public ResponseEntity<List<ScreeningResponse>> getMovies(@RequestParam(required = false) Long movieId,
+                                                             @RequestParam(required = false) Long hallId,
+                                                             @RequestParam(required = false) LocalDateTime startAt,
+                                                             @RequestParam(required = false) Boolean isActive
     ) {
         ScreeningFilterRequest request = new ScreeningFilterRequest(movieId, hallId, startAt, isActive);
 
@@ -41,7 +42,7 @@ public class ScreeningController {
     }
 
     @PostMapping
-    public ResponseEntity<ScreeningResponse> addScreening(@RequestParam CreateScreeningRequest request) {
+    public ResponseEntity<ScreeningResponse> addScreening(@Valid @RequestBody CreateScreeningRequest request) {
         ScreeningResponse response = screeningService.addScreening(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);

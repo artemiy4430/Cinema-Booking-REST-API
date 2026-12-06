@@ -14,6 +14,7 @@ import main.cinemabookingrestapi.repository.ScreeningRepository;
 import main.cinemabookingrestapi.service.MovieService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -121,8 +122,20 @@ public class MovieServiceTest {
         assertEquals("Inception", response.getTitle());
         assertEquals("Sci-Fi", response.getGenre());
 
+        ArgumentCaptor<Movie> movieCaptor = ArgumentCaptor.forClass(Movie.class);
+        verify(movieRepository).getAll();
+        verify(movieRepository).addMovie(movieCaptor.capture());
+
+        Movie passedMovie = movieCaptor.getValue();
+
         verify(movieRepository).getAll();
         verify(movieRepository).addMovie(any(Movie.class));
+        assertEquals("Inception", passedMovie.getTitle());
+        assertEquals("Sci-Fi", passedMovie.getGenre());
+        assertEquals(148, passedMovie.getDurationMinutes());
+        assertEquals(12, passedMovie.getAgeRating());
+        assertEquals(BigDecimal.valueOf(280), passedMovie.getBasePrice());
+        assertTrue(passedMovie.isActive());
     }
 
     @Test
@@ -161,7 +174,7 @@ public class MovieServiceTest {
     void updateMovie_shouldReturnUpdatedMovieResponse() {
         Movie existingMovie = createMovie();
         UpdateMovieRequest request = new UpdateMovieRequest("Avatar 2", "Sci-Fi", 192, 12, BigDecimal.valueOf(350));
-        Movie updatedMovie = new Movie(1L, "Avatar 2", "Sci-Fi", 192, 12, BigDecimal.valueOf(350), true);
+        Movie updatedMovie = request.updateMovie(existingMovie);
 
         when(movieRepository.getById(1L)).thenReturn(Optional.of(existingMovie));
         when(movieRepository.updateMovie(eq(1L), any(Movie.class))).thenReturn(Optional.of(updatedMovie));
@@ -209,6 +222,26 @@ public class MovieServiceTest {
 
         verify(movieRepository).getById(1L);
         verify(movieRepository).updateMovie(eq(1L), any(Movie.class));
+    }
+
+    @Test
+    void updateMovie_shouldThrowMovieAlreadyExistsException_whenTitleBelongsToAnotherMovie() {
+        Movie movieToUpdate = new Movie(1L, "Avatar", "Sci-Fi", 162,
+                12, BigDecimal.valueOf(300), true);
+        Movie anotherMovie = new Movie(2L, "The Dark Knight", "Action", 152,
+                16, BigDecimal.valueOf(250), true);
+        UpdateMovieRequest request = new UpdateMovieRequest(
+                "The Dark Knight", "Sci-Fi", 162, 12, BigDecimal.valueOf(300)
+        );
+
+        when(movieRepository.getById(1L)).thenReturn(Optional.of(movieToUpdate));
+        when(movieRepository.getAll()).thenReturn(List.of(movieToUpdate, anotherMovie));
+
+        assertThrows(MovieAlreadyExistsException.class, () -> movieService.updateMovie(1L, request));
+
+        verify(movieRepository).getById(1L);
+        verify(movieRepository).getAll();
+        verify(movieRepository, never()).updateMovie(anyLong(), any(Movie.class));
     }
 
     @Test

@@ -154,9 +154,12 @@ public class ScreeningServiceTest {
         Screening savedScreening = screeningCaptor.getValue();
 
         assertNotNull(savedScreening);
+        assertTrue(savedScreening.isActive());
+        assertEquals(savedScreening.getPrice(), response.getPrice());
         assertEquals(savedScreening.getMovieId(), response.getMovieId());
         assertEquals(savedScreening.getHallId(), response.getHallId());
         assertEquals(savedScreening.getStartAt(), response.getStartTime());
+        assertEquals(savedScreening.getEndAt(), savedScreening.getStartAt().plusMinutes(movie.getDurationMinutes()));
     }
 
     @Test
@@ -260,6 +263,66 @@ public class ScreeningServiceTest {
         when(screeningRepository.getAll()).thenReturn(screenings);
 
         assertThrows(ScreeningTimeException.class, () -> screeningService.addScreening(request));
+    }
+
+    @Test
+    void addScreening_shouldThrowIllegalArgumentException_whenPriceIsNullOrNonPositive() {
+        LocalDateTime futureStart = LocalDateTime.now(clock).plusHours(2);
+
+        CreateScreeningRequest nullPriceRequest = new CreateScreeningRequest(1L, 1L, futureStart, null);
+        CreateScreeningRequest zeroPriceRequest = new CreateScreeningRequest(1L, 1L, futureStart, BigDecimal.ZERO);
+        CreateScreeningRequest negativePriceRequest = new CreateScreeningRequest(1L, 1L, futureStart, new BigDecimal("-10.00"));
+
+        assertThrows(IllegalArgumentException.class, () -> screeningService.addScreening(nullPriceRequest));
+        assertThrows(IllegalArgumentException.class, () -> screeningService.addScreening(zeroPriceRequest));
+        assertThrows(IllegalArgumentException.class, () -> screeningService.addScreening(negativePriceRequest));
+
+        verify(screeningRepository, never()).addScreening(any(Screening.class));
+    }
+
+    @Test
+    void addScreening_shouldThrowScreeningAlreadyStartedException_whenStartTimeIsNow() {
+        Movie movie = createMovie();
+        Hall hall = createHall();
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        CreateScreeningRequest request = new CreateScreeningRequest(movie.getId(), hall.getId(), now, new BigDecimal("300.00"));
+
+        when(movieRepository.getById(movie.getId())).thenReturn(Optional.of(movie));
+        when(hallRepository.getById(hall.getId())).thenReturn(Optional.of(hall));
+
+        assertThrows(ScreeningAlreadyStartedException.class, () -> screeningService.addScreening(request));
+
+        verify(screeningRepository, never()).addScreening(any(Screening.class));
+    }
+
+    @Test
+    void addScreening_shouldReturnScreeningResponse_whenNewScreeningStartsExactlyWhenPreviousEnds() {
+        Movie movie = createMovie();
+        Hall hall = createHall();
+
+        LocalDateTime existingStart = LocalDateTime.now(clock).plusHours(1);
+        LocalDateTime existingEnd = existingStart.plusMinutes(120);
+
+        Screening existing = new Screening(1L, movie.getId(), hall.getId(),
+                existingStart, existingEnd, new BigDecimal("200.00"), true);
+
+        CreateScreeningRequest request = new CreateScreeningRequest(movie.getId(), hall.getId(),
+                existingEnd, new BigDecimal("250.00"));
+
+        Screening saved = new Screening(2L, movie.getId(), hall.getId(),
+                existingEnd, existingEnd.plusMinutes(120), new BigDecimal("250.00"), true);
+
+        when(movieRepository.getById(movie.getId())).thenReturn(Optional.of(movie));
+        when(hallRepository.getById(hall.getId())).thenReturn(Optional.of(hall));
+        when(screeningRepository.getAll()).thenReturn(List.of(existing));
+        when(screeningRepository.addScreening(any(Screening.class))).thenReturn(saved);
+
+        ScreeningResponse response = screeningService.addScreening(request);
+
+        assertNotNull(response);
+        assertEquals(existingEnd, response.getStartTime());
+        verify(screeningRepository).addScreening(any(Screening.class));
     }
 
     @Test

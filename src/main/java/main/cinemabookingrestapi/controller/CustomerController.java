@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.controller;
 
+import jakarta.validation.Valid;
 import main.cinemabookingrestapi.dto.customer.CreateCustomerRequest;
 import main.cinemabookingrestapi.dto.customer.CustomerResponse;
 import main.cinemabookingrestapi.dto.customer.UpdateCustomerRequest;
@@ -36,14 +37,14 @@ public class CustomerController {
     }
 
     @PostMapping
-    public ResponseEntity<CustomerResponse> addCustomer(@RequestBody CreateCustomerRequest request) {
-        customerService.addCustomer(request);
+    public ResponseEntity<CustomerResponse> addCustomer(@Valid @RequestBody CreateCustomerRequest request) {
+        CustomerResponse response = customerService.addCustomer(request);
 
-        return ResponseEntity.status(HttpStatus.CREATED).build();
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/{id}")
-    public ResponseEntity<CustomerResponse> updateCustomer(@PathVariable Long id, @RequestBody UpdateCustomerRequest request) {
+    public ResponseEntity<CustomerResponse> updateCustomer(@PathVariable Long id, @Valid @RequestBody UpdateCustomerRequest request) {
         CustomerResponse response = customerService.updateCustomer(id, request);
 
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);

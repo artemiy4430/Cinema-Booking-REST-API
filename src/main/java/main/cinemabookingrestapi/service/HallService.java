@@ -43,7 +43,7 @@ public class HallService {
         return hall;
     }
 
-    public HallResponse addHall(CreateHallRequest createHallRequest) {
+    public synchronized HallResponse addHall(CreateHallRequest createHallRequest) {
         if (createHallRequest == null) throw new IllegalArgumentException();
 
         if (hallRepository.getByName(createHallRequest.getName()).isPresent()) {
@@ -55,7 +55,7 @@ public class HallService {
         return HallResponse.fromEntity(hall);
     }
 
-    public HallResponse updateHall(Long id, UpdateHallRequest updateHallRequest) {
+    public synchronized HallResponse updateHall(Long id, UpdateHallRequest updateHallRequest) {
         if (updateHallRequest == null) throw new IllegalArgumentException();
 
         Hall hall = hallRepository.getById(id).orElseThrow(() -> new HallNotFoundException(id));
@@ -72,7 +72,8 @@ public class HallService {
 
         if (isNameTaken) throw new HallNameAlreadyExistsException(updateHallRequest.getName());
 
-        Hall newHall = hallRepository.updateHall(id, hall).orElseThrow(IllegalArgumentException::new);
+        Hall newHall = hallRepository.updateHall(id, updateHallRequest.updateHall(hall))
+                .orElseThrow(IllegalArgumentException::new);
 
         return HallResponse.fromEntity(newHall);
     }

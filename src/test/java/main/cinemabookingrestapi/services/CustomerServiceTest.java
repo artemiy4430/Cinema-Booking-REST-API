@@ -186,7 +186,7 @@ import static org.mockito.Mockito.*;
         void updateCustomer_shouldReturnUpdatedCustomerResponse() {
             Customer existingCustomer = createCustomer();
             UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "ivanov@gmail.com", "+48225476856");
-            Customer updatedCustomer = new Customer(1L, "Ivan", "Updated", "ivanov@gmail.com", "+48225476856", true);
+            Customer updatedCustomer = request.updateCustomer(existingCustomer);
 
             when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
             when(customerRepository.getAll()).thenReturn(createList());

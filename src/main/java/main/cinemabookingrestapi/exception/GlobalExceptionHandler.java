@@ -4,6 +4,7 @@ import main.cinemabookingrestapi.entity.Screening;
 import main.cinemabookingrestapi.exception.alreadyCancelled.BookingAlreadyCancelledException;
 import main.cinemabookingrestapi.exception.alreadyExist.AlreadyExist;
 import main.cinemabookingrestapi.exception.inactive.InactiveException;
+import main.cinemabookingrestapi.exception.isPresentException.IsPresentException;
 import main.cinemabookingrestapi.exception.notFound.NotFoundException;
 import main.cinemabookingrestapi.exception.screeningException.ScreeningTimeException;
 import main.cinemabookingrestapi.exception.seatException.SeatException;
@@ -45,6 +46,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(SeatException.class)
     public ResponseEntity<ApiErrorResponse> handleSeatException(SeatException e) {
         return buildResponse(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(IsPresentException.class)
+    public ResponseEntity<ApiErrorResponse> handleIsPresentException(SeatException e) {
+        return buildResponse(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiErrorResponse> handleIllegalArgumentException(SeatException e) {
+        return buildResponse(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
     private ResponseEntity<ApiErrorResponse> buildResponse(HttpStatus status, String message) {

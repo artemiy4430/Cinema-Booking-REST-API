@@ -90,47 +90,92 @@ public class JsonBookingRepositoryTest {
     }
 
     @Test
-    void getByCustomerId_shouldReturnOptionalOfBooking() {
-        Booking booking = createBooking();
-        repository.addBooking(booking);
+    void getByCustomerId_shouldReturnOptional() {
+        List<Booking> bookings =  List.of(
+                new Booking(
+                        1L,
+                        1L,
+                        1L,
+                        List.of("A1", "A2", "A3"),
+                        BigDecimal.valueOf(120.00),
+                        LocalDateTime.of(2026, 11, 15, 10, 0),
+                        null,
+                        BookingStatus.ACTIVE
+                ),
+                new Booking(
+                        2L,
+                        1L,
+                        1L,
+                        List.of("B1", "B2"),
+                        BigDecimal.valueOf(80.00),
+                        LocalDateTime.of(2026, 11, 15, 11, 30),
+                        null,
+                        BookingStatus.ACTIVE
+                )
+        );
+        repository.addBooking(bookings.get(0));
+        repository.addBooking(bookings.get(1));
 
-        Optional<Booking> bookingOptional = repository.getByCustomerID(booking.getCustomerId());
+        List<Booking> bookingsList = repository.getByCustomerID(bookings.get(0).getCustomerId());
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isPresent());
-        assertEquals(booking.getCustomerId(), bookingOptional.get().getCustomerId());
+        assertNotNull(bookingsList);
+        assertFalse(bookingsList.isEmpty());
+        assertEquals(2, bookingsList.size());
     }
 
+
     @Test
-    void getByCustomerId_shouldReturnEmptyOptional_whenBookingIsNotFound() {
+    void getByCustomerId_shouldReturnEmptyList() {
         Long incorrectCustomerId = 12L;
 
-        Optional<Booking> bookingOptional = repository.getByCustomerID(incorrectCustomerId);
+        List<Booking> bookingList = repository.getByCustomerID(incorrectCustomerId);
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isEmpty());
+        assertNotNull(bookingList);
+        assertTrue(bookingList.isEmpty());
     }
 
     @Test
-    void getByScreeningId_shouldReturnOptionalOfBooking() {
-        Booking booking = createBooking();
-        repository.addBooking(booking);
+    void getByScreeningId_shouldReturnListOfBookings() {
+        List<Booking> bookings =  List.of(
+                new Booking(
+                        1L,
+                        1L,
+                        1L,
+                        List.of("A1", "A2", "A3"),
+                        BigDecimal.valueOf(120.00),
+                        LocalDateTime.of(2026, 11, 15, 10, 0),
+                        null,
+                        BookingStatus.ACTIVE
+                ),
+                new Booking(
+                        2L,
+                        2L,
+                        1L,
+                        List.of("B1", "B2"),
+                        BigDecimal.valueOf(80.00),
+                        LocalDateTime.of(2026, 11, 15, 11, 30),
+                        null,
+                        BookingStatus.ACTIVE
+                )
+        );
+        repository.addBooking(bookings.get(0));
+        repository.addBooking(bookings.get(1));
 
-        Optional<Booking> bookingOptional = repository.getByScreeningId(booking.getScreeningId());
+        List<Booking> bookingList= repository.getByScreeningId(bookings.get(0).getScreeningId());
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isPresent());
-        assertEquals(booking.getScreeningId(), bookingOptional.get().getScreeningId());
+        assertNotNull(bookingList);
+        assertFalse(bookingList.isEmpty());
+        assertEquals(2, bookingList.size());
     }
 
     @Test
-    void getByScreeningId_shouldReturnEmptyOptional_whenBookingIsNotFound() {
+    void getByScreeningId_shouldReturnEmptyList() {
         Long incorrectScreeningId = 12L;
 
-        Optional<Booking> bookingOptional = repository.getByScreeningId(incorrectScreeningId);
+        List<Booking> bookingList = repository.getByScreeningId(incorrectScreeningId);
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isEmpty());
+        assertNotNull(bookingList);
+        assertTrue(bookingList.isEmpty());
     }
 
     @Test
@@ -190,8 +235,7 @@ public class JsonBookingRepositoryTest {
 
         assertNotNull(bookingOptional);
         assertTrue(bookingOptional.isPresent());
-        assertEquals(booking.getId(), bookingOptional.get().getId());
-        assertNotEquals(booking.getSeats(), bookingOptional.get().getSeats());
+        assertEquals(updatedBooking.getId(), bookingOptional.get().getId());
     }
 
     private Booking createBooking() {

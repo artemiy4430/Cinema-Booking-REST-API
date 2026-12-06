@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.controller;
 
+import jakarta.validation.Valid;
 import main.cinemabookingrestapi.dto.booking.CancelBookingResponse;
 import main.cinemabookingrestapi.dto.booking.CreateBookingRequest;
 import main.cinemabookingrestapi.dto.booking.CreateBookingResponse;
@@ -32,17 +33,17 @@ public class BookingController {
     }
 
     @GetMapping("/by-customer/{id}")
-    public ResponseEntity<Booking> getByCustomerId(@PathVariable Long id) {
-        return bookingService.getByCustomerId(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public List<Booking> getByCustomerId(@PathVariable Long id) {
+        return bookingService.getByCustomerId(id);
     }
 
     @GetMapping("/by-screening/{id}")
-    public ResponseEntity<Booking> getByScreeningId(@PathVariable Long id) {
-        return bookingService.getByScreeningId(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public List<Booking> getByScreeningId(@PathVariable Long id) {
+        return bookingService.getByScreeningId(id);
     }
 
     @PostMapping
-    public ResponseEntity<CreateBookingResponse> addBooking(@RequestBody CreateBookingRequest request) {
+    public ResponseEntity<CreateBookingResponse> addBooking(@Valid @RequestBody CreateBookingRequest request) {
         CreateBookingResponse response = bookingService.addBooking(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);

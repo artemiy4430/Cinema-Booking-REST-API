@@ -1,6 +1,7 @@
 package main.cinemabookingrestapi.controller;
 
 
+import jakarta.validation.Valid;
 import main.cinemabookingrestapi.dto.movie.CreateMovieRequest;
 import main.cinemabookingrestapi.dto.movie.MovieFilterRequest;
 import main.cinemabookingrestapi.dto.movie.MovieResponse;
@@ -24,11 +25,11 @@ public class MovieController {
     }
 
     @GetMapping
-    public ResponseEntity<List<MovieResponse>> getMovies(@RequestBody(required = false) String genre,
-                                                         @RequestBody(required = false) Boolean isActive,
-                                                         @RequestBody(required = false) BigDecimal minPrice,
-                                                         @RequestBody(required = false) BigDecimal maxPrice,
-                                                         @RequestBody(required = false) String title
+    public ResponseEntity<List<MovieResponse>> getMovies(@RequestParam(required = false) String genre,
+                                                         @RequestParam(required = false) Boolean isActive,
+                                                         @RequestParam(required = false) BigDecimal minPrice,
+                                                         @RequestParam(required = false) BigDecimal maxPrice,
+                                                         @RequestParam(required = false) String title
     ) {
         MovieFilterRequest request = new MovieFilterRequest(genre, isActive, minPrice, maxPrice, title);
 
@@ -43,14 +44,14 @@ public class MovieController {
     }
 
     @PostMapping
-    public ResponseEntity<MovieResponse> addMovie(@RequestBody CreateMovieRequest request) {
+    public ResponseEntity<MovieResponse> addMovie(@Valid @RequestBody CreateMovieRequest request) {
         MovieResponse response = movieService.addMovie(request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @PostMapping("/{id}")
-    public ResponseEntity<MovieResponse> updateMovie(@PathVariable Long id, @RequestBody UpdateMovieRequest request) {
+    public ResponseEntity<MovieResponse> updateMovie(@PathVariable Long id, @Valid @RequestBody UpdateMovieRequest request) {
         MovieResponse response = movieService.updateMovie(id, request);
 
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(response);
