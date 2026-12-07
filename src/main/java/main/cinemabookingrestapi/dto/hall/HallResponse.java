@@ -10,6 +10,8 @@ import java.util.Objects;
 
 public class HallResponse {
 
+    private Long id;
+
     @NotBlank
     private String name;
 
@@ -21,13 +23,22 @@ public class HallResponse {
     @Max(value = 30, message = "сидений должно быть от 1 до 30")
     private int seatsPerRows;
 
-    public HallResponse(String name, int rows, int seatsPerRows) {
+    public HallResponse(Long id, String name, int rows, int seatsPerRows) {
+        this.id = id;
         this.name = name;
         this.rows = rows;
         this.seatsPerRows = seatsPerRows;
     }
 
     public HallResponse() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getName() {
@@ -69,6 +80,7 @@ public class HallResponse {
     public static HallResponse fromEntity(Hall hall) {
         HallResponse response = new HallResponse();
 
+        response.setId(hall.getId());
         response.setName(hall.getName());
         response.setRows(hall.getRows());
         response.setSeatsPerRows(hall.getSeatsPerRow());

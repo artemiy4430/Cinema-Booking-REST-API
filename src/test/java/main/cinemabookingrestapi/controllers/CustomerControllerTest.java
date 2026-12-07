@@ -161,6 +161,7 @@ public class CustomerControllerTest {
                 "Ivan", "Ivanov", "ivanov@gmail.com", "+48225476856"
         );
         when(customerService.addCustomer(request)).thenReturn(new CustomerResponse(
+                1L,
                 request.getName(), request.getSurname(), request.getEmail(), request.getPhoneNumber()
         ));
 
@@ -200,7 +201,7 @@ public class CustomerControllerTest {
         UpdateCustomerRequest request = new UpdateCustomerRequest(
                 "Ivan", "Updated", "ivanov@gmail.com", "+48225476856"
         );
-        CustomerResponse expectedResponse = new CustomerResponse(
+        CustomerResponse expectedResponse = new CustomerResponse( customerId,
                 "Ivan", "Updated", "ivanov@gmail.com", "+48225476856"
         );
 

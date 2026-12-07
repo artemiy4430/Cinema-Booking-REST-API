@@ -15,10 +15,11 @@ import java.util.Optional;
 public class JsonMaxIdRepository extends JsonRepository<MaxId> implements MaxIdRepository {
 
     public JsonMaxIdRepository(JsonMapper jsonMapper, @Value("./data/maxIds.json") String filePath) {
-        super(jsonMapper, Path.of(filePath), new TypeReference<List<MaxId>>() {});
+        super(jsonMapper, Path.of(filePath), new TypeReference<List<MaxId>>() {
+        });
     }
 
-    public Optional<Long> getMaxIdByClass(Class<? extends Entity> entityClass) {
+    public synchronized Optional<Long> getMaxIdByClass(Class<? extends Entity> entityClass) {
         String entityName = entityClass.getSimpleName();
 
         return readEntities().stream()
@@ -51,32 +52,32 @@ public class JsonMaxIdRepository extends JsonRepository<MaxId> implements MaxIdR
     }
 
     @Override
-    public List<MaxId> getAll() {
+    public synchronized List<MaxId> getAll() {
         return readEntities();
     }
 
     @Override
-    public Optional<Long> getBookingMaxId() {
+    public synchronized Optional<Long> getBookingMaxId() {
         return getMaxIdByClass(Booking.class);
     }
 
     @Override
-    public Optional<Long> getCustomerMaxId() {
+    public synchronized Optional<Long> getCustomerMaxId() {
         return getMaxIdByClass(Customer.class);
     }
 
     @Override
-    public Optional<Long> getHallMaxId() {
+    public synchronized Optional<Long> getHallMaxId() {
         return getMaxIdByClass(Hall.class);
     }
 
     @Override
-    public Optional<Long> getMovieMaxId() {
+    public synchronized Optional<Long> getMovieMaxId() {
         return getMaxIdByClass(Movie.class);
     }
 
     @Override
-    public Optional<Long> getScreeningMaxId() {
+    public synchronized Optional<Long> getScreeningMaxId() {
         return getMaxIdByClass(Screening.class);
     }
 }

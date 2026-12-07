@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.service;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.customer.CreateCustomerRequest;
 import main.cinemabookingrestapi.dto.customer.CustomerResponse;
 import main.cinemabookingrestapi.dto.customer.UpdateCustomerRequest;
@@ -16,9 +17,11 @@ import java.util.Optional;
 @Service
 public class CustomerService {
     private final CustomerRepository customerRepository;
+    private final CinemaLock cinemaLock;
 
-    public CustomerService(CustomerRepository customerRepository) {
+    public CustomerService(CustomerRepository customerRepository, CinemaLock cinemaLock) {
         this.customerRepository = customerRepository;
+        this.cinemaLock = cinemaLock;
     }
 
     public List<Customer> getAll() {
@@ -28,9 +31,9 @@ public class CustomerService {
     public Optional<Customer> getById(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
-       Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));
+        Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));
 
-       return Optional.of(customer);
+        return Optional.of(customer);
     }
 
     public Optional<Customer> getByEmail(String email) {
@@ -42,50 +45,58 @@ public class CustomerService {
         return Optional.of(customer);
     }
 
-    public synchronized CustomerResponse addCustomer(CreateCustomerRequest request) {
+    public CustomerResponse addCustomer(CreateCustomerRequest request) {
         if (request == null) throw new IllegalArgumentException();
-        List<Customer> customers = customerRepository.getAll();
 
-        boolean isPresent = customers.stream()
-                .anyMatch(c -> Objects.equals(c.getEmail(), request.getEmail()));
+        synchronized (cinemaLock) {
+            List<Customer> customers = customerRepository.getAll();
 
-        if (isPresent) throw new CustomerEmailAlreadyExistsException(request.getEmail());
-        Customer customer = request.toEntity();
+            boolean isPresent = customers.stream()
+                    .anyMatch(c -> Objects.equals(c.getEmail(), request.getEmail()));
 
-        customer.setActive(true);
+            if (isPresent) throw new CustomerEmailAlreadyExistsException(request.getEmail());
+            Customer customer = request.toEntity();
 
-        Customer savedCustomer = customerRepository.addCustomer(customer);
+            customer.setActive(true);
 
-        if (savedCustomer == null) throw new IllegalArgumentException();
+            Customer savedCustomer = customerRepository.addCustomer(customer);
 
-        return CustomerResponse.fromEntity(savedCustomer);
+            if (savedCustomer == null) throw new IllegalArgumentException();
+
+            return CustomerResponse.fromEntity(savedCustomer);
+        }
     }
 
     public synchronized CustomerResponse updateCustomer(Long id, UpdateCustomerRequest request) {
         if (request == null || id == null || id < 0) throw new IllegalArgumentException();
 
-        Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));
+        synchronized (cinemaLock) {
+            Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));
 
-        boolean isEmailTaken = customerRepository.getAll().stream()
-                .filter(c -> !Objects.equals(c.getId(), id))
-                .anyMatch(c -> Objects.equals(c.getEmail(), request.getEmail()));
+            boolean isEmailTaken = customerRepository.getAll().stream()
+                    .filter(c -> !Objects.equals(c.getId(), id))
+                    .anyMatch(c -> Objects.equals(c.getEmail(), request.getEmail()));
 
-        if (isEmailTaken) throw new CustomerEmailAlreadyExistsException(request.getEmail());
+            if (isEmailTaken) throw new CustomerEmailAlreadyExistsException(request.getEmail());
 
-        Customer updatedCustomer = customerRepository
-                .updateCustomer(id, request.updateCustomer(customer))
-                .orElseThrow(() -> new CustomerNotFoundException(id));
+            Customer updatedCustomer = customerRepository
+                    .updateCustomer(id, request.updateCustomer(customer))
+                    .orElseThrow(() -> new CustomerNotFoundException(id));
 
-        return CustomerResponse.fromEntity(updatedCustomer);
+            return CustomerResponse.fromEntity(updatedCustomer);
+        }
     }
 
     public void removeCustomer(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
-        Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));
+        synchronized (cinemaLock) {
 
-        customer.setActive(false);
+            Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));
 
-        customerRepository.updateCustomer(id, customer);
+            customer.setActive(false);
+
+            customerRepository.updateCustomer(id, customer);
+        }
     }
 }

@@ -60,7 +60,7 @@ public class MovieControllerTest {
                 "Sci-Fi", true, BigDecimal.valueOf(200), BigDecimal.valueOf(350), "Avatar"
         );
         List<MovieResponse> expectedResponses = List.of(
-                new MovieResponse("Avatar", "Sci-Fi", 162, 12, BigDecimal.valueOf(300))
+                new MovieResponse(null, "Avatar", "Sci-Fi", 162, 12, BigDecimal.valueOf(300))
         );
 
         when(movieService.getFilteredMovies(expectedFilter)).thenReturn(expectedResponses);
@@ -129,7 +129,7 @@ public class MovieControllerTest {
         CreateMovieRequest request = new CreateMovieRequest(
                 "Inception", "Sci-Fi", 148, 12, BigDecimal.valueOf(280)
         );
-        MovieResponse expectedResponse = new MovieResponse(
+        MovieResponse expectedResponse = new MovieResponse(null,
                 "Inception", "Sci-Fi", 148, 12, BigDecimal.valueOf(280)
         );
 
@@ -173,7 +173,7 @@ public class MovieControllerTest {
         UpdateMovieRequest request = new UpdateMovieRequest(
                 "Avatar 2", "Sci-Fi", 192, 12, BigDecimal.valueOf(350)
         );
-        MovieResponse expectedResponse = new MovieResponse(
+        MovieResponse expectedResponse = new MovieResponse(null,
                 "Avatar 2", "Sci-Fi", 192, 12, BigDecimal.valueOf(350)
         );
 
@@ -251,8 +251,8 @@ public class MovieControllerTest {
 
     private List<MovieResponse> createMovieResponseList() {
         return List.of(
-                new MovieResponse("Avatar", "Sci-Fi", 162, 12, BigDecimal.valueOf(300)),
-                new MovieResponse("The Dark Knight", "Action", 152, 16, BigDecimal.valueOf(250))
+                new MovieResponse(null,"Avatar", "Sci-Fi", 162, 12, BigDecimal.valueOf(300)),
+                new MovieResponse(null,"The Dark Knight", "Action", 152, 16, BigDecimal.valueOf(250))
         );
     }
 }

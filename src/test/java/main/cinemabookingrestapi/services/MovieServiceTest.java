@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.services;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.movie.CreateMovieRequest;
 import main.cinemabookingrestapi.dto.movie.MovieFilterRequest;
 import main.cinemabookingrestapi.dto.movie.MovieResponse;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -39,6 +41,9 @@ public class MovieServiceTest {
 
     @InjectMocks
     private MovieService movieService;
+
+    @Spy
+    private CinemaLock cinemaLock = new CinemaLock();
 
     @Test
     void getAll_shouldReturnEmptyList() {
@@ -194,6 +199,22 @@ public class MovieServiceTest {
         assertThrows(IllegalArgumentException.class, () -> movieService.updateMovie(1L, null));
 
         verifyNoInteractions(movieRepository);
+    }
+
+    @Test
+    void updateMovie_shouldThrowMovieIsPresentInScreeningException_whenDurationIsChangedInTheActiveMoviePresentInScreening() {
+        UpdateMovieRequest request = new UpdateMovieRequest("Avatar 2", "Sci-Fi", 192, 12, BigDecimal.valueOf(350));
+        Movie movie = createMovie();
+
+        when(movieRepository.getById(movie.getId())).thenReturn(Optional.of(movie));
+        when(movieRepository.getAll()).thenReturn(createList());
+        when(screeningRepository.getAll()).thenReturn(createScreeningList());
+
+        assertThrows(MovieIsPresentInScreeningException.class, () -> movieService.updateMovie(movie.getId(), request));
+
+        verify(movieRepository).getById(anyLong());
+        verify(movieRepository).getAll();
+        verify(screeningRepository).getAll();
     }
 
     @Test

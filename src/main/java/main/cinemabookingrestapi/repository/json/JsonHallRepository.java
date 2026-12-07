@@ -79,7 +79,7 @@ public class JsonHallRepository extends JsonRepository<Hall> implements HallRepo
     }
 
     @Override
-    public Optional<Hall> getByName(String name) {
+    public synchronized Optional<Hall> getByName(String name) {
         return readEntities().stream().filter(h -> Objects.equals(h.getName(), name)).findFirst();
     }
 }

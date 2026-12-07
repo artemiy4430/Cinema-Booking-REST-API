@@ -16,7 +16,7 @@ public class MaxIdService {
     }
 
     public List<MaxId> getAll() {
-        return jsonMaxIdRepository.readEntities();
+        return jsonMaxIdRepository.getAll();
     }
 
     public Optional<Long> getBookingMaxId() {

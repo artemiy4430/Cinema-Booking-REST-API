@@ -244,6 +244,7 @@ public class BookingControllerTest {
                 new CreateBookingRequest(2L, 2L, List.of("A1", "A2", "A3"));
 
         when(bookingService.addBooking(request)).thenReturn(new CreateBookingResponse(
+                1L,
                 BigDecimal.valueOf(120.00),
                 LocalDateTime.of(2026, 11, 15, 10, 0),
                 BookingStatus.ACTIVE
@@ -360,7 +361,7 @@ public class BookingControllerTest {
     void cancelBooking_shouldReturnStatusAcceptedAndCancelBookingResponse_whenBookingIsValid() {
         Long bookingId = 1L;
         CancelBookingResponse expectedResponse = new CancelBookingResponse(
-                BigDecimal.valueOf(120.00),
+                bookingId,
                 LocalDateTime.of(2026, 11, 15, 10, 0),
                 BookingStatus.CANCELLED
         );

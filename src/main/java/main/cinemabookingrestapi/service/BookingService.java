@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.service;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.booking.CancelBookingResponse;
 import main.cinemabookingrestapi.dto.booking.CreateBookingResponse;
 import main.cinemabookingrestapi.dto.booking.CreateBookingRequest;
@@ -34,14 +35,16 @@ public class BookingService {
     private final ScreeningRepository screeningRepository;
     private final HallRepository hallRepository;
     private final Clock clock;
+    private final CinemaLock cinemaLock;
 
     public BookingService(BookingRepository bookingRepository, CustomerRepository customerRepository,
-                          ScreeningRepository screeningRepository, HallRepository hallRepository, Clock clock) {
+                          ScreeningRepository screeningRepository, HallRepository hallRepository, Clock clock, CinemaLock cinemaLock) {
         this.bookingRepository = bookingRepository;
         this.customerRepository = customerRepository;
         this.screeningRepository = screeningRepository;
         this.hallRepository = hallRepository;
         this.clock = clock;
+        this.cinemaLock = cinemaLock;
     }
 
     public List<Booking> getAll() {
@@ -76,8 +79,11 @@ public class BookingService {
 
     public CreateBookingResponse addBooking(CreateBookingRequest request) {
         if (request == null) throw new IllegalArgumentException();
+        if (request.getSeats() != null && request.getSeats().size() > 6) {
+            throw new IllegalArgumentException("Cannot book more than 6 seats per booking");
+        }
 
-        synchronized (screeningRepository) {
+        synchronized (cinemaLock) {
 
             Customer customer = customerRepository.getById(request.getCustomerId())
                     .orElseThrow(() -> new CustomerNotFoundException(request.getCustomerId()));
@@ -136,7 +142,7 @@ public class BookingService {
 
     public CancelBookingResponse cancelBooking(Long bookingId) {
 
-        synchronized (screeningRepository) {
+        synchronized (cinemaLock) {
             Booking booking = bookingRepository.getById(bookingId)
                     .orElseThrow(() -> new BookingNotFoundException(bookingId));
 

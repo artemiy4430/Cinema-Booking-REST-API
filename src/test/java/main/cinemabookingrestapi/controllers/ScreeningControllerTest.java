@@ -64,7 +64,7 @@ public class ScreeningControllerTest {
         LocalDateTime startAt = LocalDateTime.of(2026, 11, 26, 14, 0);
         ScreeningFilterRequest expectedFilter = new ScreeningFilterRequest(1L, 1L, startAt, true);
         List<ScreeningResponse> expectedResponses = List.of(
-                new ScreeningResponse(1L, 1L, startAt, startAt.plusMinutes(162), new BigDecimal("300.00"))
+                new ScreeningResponse(1L, 1L, 1L ,startAt, startAt.plusMinutes(162), new BigDecimal("300.00"))
         );
 
         when(screeningService.getFilteredScreenings(expectedFilter)).thenReturn(expectedResponses);
@@ -153,7 +153,7 @@ public class ScreeningControllerTest {
         LocalDateTime startAt = LocalDateTime.of(2026, 11, 26, 14, 0);
         CreateScreeningRequest request = new CreateScreeningRequest(1L, 1L, startAt, new BigDecimal("300.00"));
         ScreeningResponse expectedResponse = new ScreeningResponse(
-                1L, 1L, startAt, startAt.plusMinutes(162), new BigDecimal("300.00")
+                1L, 1L, 1L,  startAt, startAt.plusMinutes(162), new BigDecimal("300.00")
         );
 
         when(screeningService.addScreening(request)).thenReturn(expectedResponse);
@@ -301,13 +301,13 @@ public class ScreeningControllerTest {
     private List<ScreeningResponse> createScreeningResponseList() {
         return List.of(
                 new ScreeningResponse(
-                        1L, 1L,
+                        1L, 1L, 1L,
                         LocalDateTime.of(2026, 11, 26, 14, 0),
                         LocalDateTime.of(2026, 11, 26, 16, 42),
                         new BigDecimal("300.00")
                 ),
                 new ScreeningResponse(
-                        2L, 2L,
+                        2L, 2L, 1L,
                         LocalDateTime.of(2026, 11, 26, 18, 0),
                         LocalDateTime.of(2026, 11, 26, 20, 32),
                         new BigDecimal("250.00")

@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.services;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.customer.CreateCustomerRequest;
 import main.cinemabookingrestapi.dto.customer.CustomerResponse;
 import main.cinemabookingrestapi.dto.customer.UpdateCustomerRequest;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
@@ -26,287 +28,290 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-    public class CustomerServiceTest {
+public class CustomerServiceTest {
 
-        @Mock
-        private CustomerRepository customerRepository;
+    @Mock
+    private CustomerRepository customerRepository;
 
-        @InjectMocks
-        private CustomerService customerService;
+    @InjectMocks
+    private CustomerService customerService;
 
-        @Test
-        void getAll_shouldReturnEmptyList() {
-            when(customerRepository.getAll()).thenReturn(Collections.emptyList());
+    @Spy
+    private CinemaLock cinemaLock = new CinemaLock();
 
-            List<Customer> customers = customerService.getAll();
+    @Test
+    void getAll_shouldReturnEmptyList() {
+        when(customerRepository.getAll()).thenReturn(Collections.emptyList());
 
-            assertNotNull(customers);
-            assertTrue(customers.isEmpty());
+        List<Customer> customers = customerService.getAll();
 
-            verify(customerRepository).getAll();
-        }
+        assertNotNull(customers);
+        assertTrue(customers.isEmpty());
 
-        @Test
-        void getAll_shouldReturnListOfCustomers() {
-            List<Customer> customerList = createList();
+        verify(customerRepository).getAll();
+    }
 
-            when(customerRepository.getAll()).thenReturn(customerList);
+    @Test
+    void getAll_shouldReturnListOfCustomers() {
+        List<Customer> customerList = createList();
 
-            List<Customer> customers = customerService.getAll();
+        when(customerRepository.getAll()).thenReturn(customerList);
 
-            assertNotNull(customers);
-            assertEquals(3, customers.size());
-            assertEquals("Ivan", customers.get(0).getName());
-            assertFalse(customers.get(2).isActive());
+        List<Customer> customers = customerService.getAll();
 
-            verify(customerRepository).getAll();
-        }
+        assertNotNull(customers);
+        assertEquals(3, customers.size());
+        assertEquals("Ivan", customers.get(0).getName());
+        assertFalse(customers.get(2).isActive());
 
-        @Test
-        void getById_shouldReturnCustomer() {
-            Customer customer = createCustomer();
+        verify(customerRepository).getAll();
+    }
 
-            when(customerRepository.getById(customer.getId())).thenReturn(Optional.of(customer));
+    @Test
+    void getById_shouldReturnCustomer() {
+        Customer customer = createCustomer();
 
-            Optional<Customer> customerOptional = customerService.getById(customer.getId());
+        when(customerRepository.getById(customer.getId())).thenReturn(Optional.of(customer));
 
-            assertTrue(customerOptional.isPresent());
-            assertEquals(customer.getId(), customerOptional.get().getId());
-            assertEquals(customer.getEmail(), customerOptional.get().getEmail());
+        Optional<Customer> customerOptional = customerService.getById(customer.getId());
 
-            verify(customerRepository).getById(1L);
-        }
+        assertTrue(customerOptional.isPresent());
+        assertEquals(customer.getId(), customerOptional.get().getId());
+        assertEquals(customer.getEmail(), customerOptional.get().getEmail());
 
-        @Test
-        void getById_shouldThrowIllegalArgumentException_whenIdIsNull() {
-            assertThrows(IllegalArgumentException.class, () -> customerService.getById(null));
+        verify(customerRepository).getById(1L);
+    }
 
-            verifyNoInteractions(customerRepository);
-        }
+    @Test
+    void getById_shouldThrowIllegalArgumentException_whenIdIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> customerService.getById(null));
 
-        @Test
-        void getById_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
-            assertThrows(IllegalArgumentException.class, () -> customerService.getById(0L));
+        verifyNoInteractions(customerRepository);
+    }
 
-            verifyNoInteractions(customerRepository);
-        }
+    @Test
+    void getById_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
+        assertThrows(IllegalArgumentException.class, () -> customerService.getById(0L));
 
-        @Test
-        void getById_shouldThrowCustomerNotFoundException_whenNotFound() {
-            when(customerRepository.getById(99L)).thenReturn(Optional.empty());
+        verifyNoInteractions(customerRepository);
+    }
 
-            assertThrows(CustomerNotFoundException.class, () -> customerService.getById(99L));
+    @Test
+    void getById_shouldThrowCustomerNotFoundException_whenNotFound() {
+        when(customerRepository.getById(99L)).thenReturn(Optional.empty());
 
-            verify(customerRepository).getById(99L);
-        }
+        assertThrows(CustomerNotFoundException.class, () -> customerService.getById(99L));
 
-        @Test
-        void getByEmail_shouldReturnCustomer() {
-            Customer customer = createCustomer();
+        verify(customerRepository).getById(99L);
+    }
 
-            when(customerRepository.getByEmail("ivanov@gmail.com")).thenReturn(Optional.of(customer));
+    @Test
+    void getByEmail_shouldReturnCustomer() {
+        Customer customer = createCustomer();
 
-            Optional<Customer> result = customerService.getByEmail("ivanov@gmail.com");
+        when(customerRepository.getByEmail("ivanov@gmail.com")).thenReturn(Optional.of(customer));
 
-            assertTrue(result.isPresent());
-            assertEquals("ivanov@gmail.com", result.get().getEmail());
+        Optional<Customer> result = customerService.getByEmail("ivanov@gmail.com");
 
-            verify(customerRepository).getByEmail("ivanov@gmail.com");
-        }
+        assertTrue(result.isPresent());
+        assertEquals("ivanov@gmail.com", result.get().getEmail());
 
-        @Test
-        void getByEmail_shouldThrowIllegalArgumentException_whenEmailIsNull() {
-            assertThrows(IllegalArgumentException.class, () -> customerService.getByEmail(null));
+        verify(customerRepository).getByEmail("ivanov@gmail.com");
+    }
 
-            verifyNoInteractions(customerRepository);
-        }
+    @Test
+    void getByEmail_shouldThrowIllegalArgumentException_whenEmailIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> customerService.getByEmail(null));
 
-        @Test
-        void getByEmail_shouldThrowCustomerNotFoundException_whenNotFound() {
-            when(customerRepository.getByEmail("unknown@gmail.com")).thenReturn(Optional.empty());
+        verifyNoInteractions(customerRepository);
+    }
 
-            assertThrows(CustomerNotFoundException.class, () -> customerService.getByEmail("unknown@gmail.com"));
+    @Test
+    void getByEmail_shouldThrowCustomerNotFoundException_whenNotFound() {
+        when(customerRepository.getByEmail("unknown@gmail.com")).thenReturn(Optional.empty());
 
-            verify(customerRepository).getByEmail("unknown@gmail.com");
-        }
+        assertThrows(CustomerNotFoundException.class, () -> customerService.getByEmail("unknown@gmail.com"));
 
-        @Test
-        void addCustomer_shouldReturnCustomerResponseAndSetActiveTrue() {
-            CreateCustomerRequest request = new CreateCustomerRequest("Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333");
-            Customer savedCustomer = new Customer(4L, "Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333", true);
+        verify(customerRepository).getByEmail("unknown@gmail.com");
+    }
 
-            when(customerRepository.getAll()).thenReturn(createList());
-            when(customerRepository.addCustomer(any(Customer.class))).thenReturn(savedCustomer);
+    @Test
+    void addCustomer_shouldReturnCustomerResponseAndSetActiveTrue() {
+        CreateCustomerRequest request = new CreateCustomerRequest("Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333");
+        Customer savedCustomer = new Customer(4L, "Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333", true);
 
-            CustomerResponse response = customerService.addCustomer(request);
+        when(customerRepository.getAll()).thenReturn(createList());
+        when(customerRepository.addCustomer(any(Customer.class))).thenReturn(savedCustomer);
 
-            assertNotNull(response);
-            assertEquals("sidorov@gmail.com", response.getEmail());
+        CustomerResponse response = customerService.addCustomer(request);
 
-            ArgumentCaptor<Customer> customerCaptor = ArgumentCaptor.forClass(Customer.class);
-            verify(customerRepository).getAll();
-            verify(customerRepository).addCustomer(customerCaptor.capture());
+        assertNotNull(response);
+        assertEquals("sidorov@gmail.com", response.getEmail());
 
-            assertTrue(customerCaptor.getValue().isActive());
-        }
+        ArgumentCaptor<Customer> customerCaptor = ArgumentCaptor.forClass(Customer.class);
+        verify(customerRepository).getAll();
+        verify(customerRepository).addCustomer(customerCaptor.capture());
 
-        @Test
-        void addCustomer_shouldThrowIllegalArgumentException_whenRequestIsNull() {
-            assertThrows(IllegalArgumentException.class, () -> customerService.addCustomer(null));
+        assertTrue(customerCaptor.getValue().isActive());
+    }
 
-            verifyNoInteractions(customerRepository);
-        }
+    @Test
+    void addCustomer_shouldThrowIllegalArgumentException_whenRequestIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> customerService.addCustomer(null));
 
-        @Test
-        void addCustomer_shouldThrowCustomerEmailAlreadyExistsException_whenEmailExists() {
-            CreateCustomerRequest request = new CreateCustomerRequest("Ivan", "Ivanov", "ivanov@gmail.com", "+48999888777");
+        verifyNoInteractions(customerRepository);
+    }
 
-            when(customerRepository.getAll()).thenReturn(createList());
+    @Test
+    void addCustomer_shouldThrowCustomerEmailAlreadyExistsException_whenEmailExists() {
+        CreateCustomerRequest request = new CreateCustomerRequest("Ivan", "Ivanov", "ivanov@gmail.com", "+48999888777");
 
-            assertThrows(CustomerEmailAlreadyExistsException.class, () -> customerService.addCustomer(request));
+        when(customerRepository.getAll()).thenReturn(createList());
 
-            verify(customerRepository).getAll();
-            verify(customerRepository, never()).addCustomer(any(Customer.class));
-        }
+        assertThrows(CustomerEmailAlreadyExistsException.class, () -> customerService.addCustomer(request));
 
-        @Test
-        void addCustomer_shouldThrowIllegalArgumentException_whenRepositoryReturnsNull() {
-            CreateCustomerRequest request = new CreateCustomerRequest("Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333");
+        verify(customerRepository).getAll();
+        verify(customerRepository, never()).addCustomer(any(Customer.class));
+    }
 
-            when(customerRepository.getAll()).thenReturn(createList());
-            when(customerRepository.addCustomer(any(Customer.class))).thenReturn(null);
+    @Test
+    void addCustomer_shouldThrowIllegalArgumentException_whenRepositoryReturnsNull() {
+        CreateCustomerRequest request = new CreateCustomerRequest("Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333");
 
-            assertThrows(IllegalArgumentException.class, () -> customerService.addCustomer(request));
+        when(customerRepository.getAll()).thenReturn(createList());
+        when(customerRepository.addCustomer(any(Customer.class))).thenReturn(null);
 
-            verify(customerRepository).getAll();
-            verify(customerRepository).addCustomer(any(Customer.class));
-        }
+        assertThrows(IllegalArgumentException.class, () -> customerService.addCustomer(request));
 
-        @Test
-        void updateCustomer_shouldReturnUpdatedCustomerResponse() {
-            Customer existingCustomer = createCustomer();
-            UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "ivanov@gmail.com", "+48225476856");
-            Customer updatedCustomer = request.updateCustomer(existingCustomer);
+        verify(customerRepository).getAll();
+        verify(customerRepository).addCustomer(any(Customer.class));
+    }
 
-            when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
-            when(customerRepository.getAll()).thenReturn(createList());
-            when(customerRepository.updateCustomer(eq(1L), any(Customer.class))).thenReturn(Optional.of(updatedCustomer));
+    @Test
+    void updateCustomer_shouldReturnUpdatedCustomerResponse() {
+        Customer existingCustomer = createCustomer();
+        UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "ivanov@gmail.com", "+48225476856");
+        Customer updatedCustomer = request.updateCustomer(existingCustomer);
 
-            CustomerResponse response = customerService.updateCustomer(1L, request);
+        when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
+        when(customerRepository.getAll()).thenReturn(createList());
+        when(customerRepository.updateCustomer(eq(1L), any(Customer.class))).thenReturn(Optional.of(updatedCustomer));
 
-            assertNotNull(response);
-            assertEquals("Updated", response.getSurname());
-            assertEquals("ivanov@gmail.com", response.getEmail());
+        CustomerResponse response = customerService.updateCustomer(1L, request);
 
-            verify(customerRepository).getById(1L);
-            verify(customerRepository).getAll();
-            verify(customerRepository).updateCustomer(eq(1L), any(Customer.class));
-        }
+        assertNotNull(response);
+        assertEquals("Updated", response.getSurname());
+        assertEquals("ivanov@gmail.com", response.getEmail());
 
-        @Test
-        void updateCustomer_shouldThrowIllegalArgumentException_whenRequestIsNull() {
-            assertThrows(IllegalArgumentException.class, () -> customerService.updateCustomer(1L, null));
+        verify(customerRepository).getById(1L);
+        verify(customerRepository).getAll();
+        verify(customerRepository).updateCustomer(eq(1L), any(Customer.class));
+    }
 
-            verifyNoInteractions(customerRepository);
-        }
+    @Test
+    void updateCustomer_shouldThrowIllegalArgumentException_whenRequestIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> customerService.updateCustomer(1L, null));
 
-        @Test
-        void updateCustomer_shouldThrowIllegalArgumentException_whenIdIsNull() {
-            UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
+        verifyNoInteractions(customerRepository);
+    }
 
-            assertThrows(IllegalArgumentException.class, () -> customerService.updateCustomer(null, request));
+    @Test
+    void updateCustomer_shouldThrowIllegalArgumentException_whenIdIsNull() {
+        UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
 
-            verifyNoInteractions(customerRepository);
-        }
+        assertThrows(IllegalArgumentException.class, () -> customerService.updateCustomer(null, request));
 
-        @Test
-        void updateCustomer_shouldThrowIllegalArgumentException_whenIdIsNegative() {
-            UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
+        verifyNoInteractions(customerRepository);
+    }
 
-            assertThrows(IllegalArgumentException.class, () -> customerService.updateCustomer(-1L, request));
+    @Test
+    void updateCustomer_shouldThrowIllegalArgumentException_whenIdIsNegative() {
+        UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
 
-            verifyNoInteractions(customerRepository);
-        }
+        assertThrows(IllegalArgumentException.class, () -> customerService.updateCustomer(-1L, request));
 
-        @Test
-        void updateCustomer_shouldThrowCustomerNotFoundException_whenCustomerNotFound() {
-            UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
+        verifyNoInteractions(customerRepository);
+    }
 
-            when(customerRepository.getById(99L)).thenReturn(Optional.empty());
+    @Test
+    void updateCustomer_shouldThrowCustomerNotFoundException_whenCustomerNotFound() {
+        UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
 
-            assertThrows(CustomerNotFoundException.class, () -> customerService.updateCustomer(99L, request));
+        when(customerRepository.getById(99L)).thenReturn(Optional.empty());
 
-            verify(customerRepository).getById(99L);
-            verify(customerRepository, never()).updateCustomer(anyLong(), any(Customer.class));
-        }
+        assertThrows(CustomerNotFoundException.class, () -> customerService.updateCustomer(99L, request));
 
-        @Test
-        void updateCustomer_shouldThrowCustomerEmailAlreadyExistsException_whenEmailIsTakenByAnotherCustomer() {
-            Customer existingCustomer = createCustomer();
-            UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Ivanov", "petrov@gmail.com", "+48225476856");
+        verify(customerRepository).getById(99L);
+        verify(customerRepository, never()).updateCustomer(anyLong(), any(Customer.class));
+    }
 
-            when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
-            when(customerRepository.getAll()).thenReturn(createList());
+    @Test
+    void updateCustomer_shouldThrowCustomerEmailAlreadyExistsException_whenEmailIsTakenByAnotherCustomer() {
+        Customer existingCustomer = createCustomer();
+        UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Ivanov", "petrov@gmail.com", "+48225476856");
 
-            assertThrows(CustomerEmailAlreadyExistsException.class, () -> customerService.updateCustomer(1L, request));
+        when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
+        when(customerRepository.getAll()).thenReturn(createList());
 
-            verify(customerRepository).getById(1L);
-            verify(customerRepository).getAll();
-            verify(customerRepository, never()).updateCustomer(anyLong(), any(Customer.class));
-        }
+        assertThrows(CustomerEmailAlreadyExistsException.class, () -> customerService.updateCustomer(1L, request));
 
-        @Test
-        void updateCustomer_shouldThrowCustomerNotFoundException_whenRepositoryReturnsEmpty() {
-            Customer existingCustomer = createCustomer();
-            UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
+        verify(customerRepository).getById(1L);
+        verify(customerRepository).getAll();
+        verify(customerRepository, never()).updateCustomer(anyLong(), any(Customer.class));
+    }
 
-            when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
-            when(customerRepository.getAll()).thenReturn(createList());
-            when(customerRepository.updateCustomer(eq(1L), any(Customer.class))).thenReturn(Optional.empty());
+    @Test
+    void updateCustomer_shouldThrowCustomerNotFoundException_whenRepositoryReturnsEmpty() {
+        Customer existingCustomer = createCustomer();
+        UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "new@gmail.com", "+48225476856");
 
-            assertThrows(CustomerNotFoundException.class, () -> customerService.updateCustomer(1L, request));
+        when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
+        when(customerRepository.getAll()).thenReturn(createList());
+        when(customerRepository.updateCustomer(eq(1L), any(Customer.class))).thenReturn(Optional.empty());
 
-            verify(customerRepository).updateCustomer(eq(1L), any(Customer.class));
-        }
+        assertThrows(CustomerNotFoundException.class, () -> customerService.updateCustomer(1L, request));
 
-        @Test
-        void removeCustomer_shouldDeactivateCustomer() {
-            Customer customer = createCustomer();
+        verify(customerRepository).updateCustomer(eq(1L), any(Customer.class));
+    }
 
-            when(customerRepository.getById(1L)).thenReturn(Optional.of(customer));
+    @Test
+    void removeCustomer_shouldDeactivateCustomer() {
+        Customer customer = createCustomer();
 
-            customerService.removeCustomer(1L);
+        when(customerRepository.getById(1L)).thenReturn(Optional.of(customer));
 
-            ArgumentCaptor<Customer> customerCaptor = ArgumentCaptor.forClass(Customer.class);
-            verify(customerRepository).getById(1L);
-            verify(customerRepository).updateCustomer(eq(1L), customerCaptor.capture());
+        customerService.removeCustomer(1L);
 
-            assertFalse(customerCaptor.getValue().isActive());
-        }
+        ArgumentCaptor<Customer> customerCaptor = ArgumentCaptor.forClass(Customer.class);
+        verify(customerRepository).getById(1L);
+        verify(customerRepository).updateCustomer(eq(1L), customerCaptor.capture());
 
-        @Test
-        void removeCustomer_shouldThrowIllegalArgumentException_whenIdIsNull() {
-            assertThrows(IllegalArgumentException.class, () -> customerService.removeCustomer(null));
+        assertFalse(customerCaptor.getValue().isActive());
+    }
 
-            verifyNoInteractions(customerRepository);
-        }
+    @Test
+    void removeCustomer_shouldThrowIllegalArgumentException_whenIdIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> customerService.removeCustomer(null));
 
-        @Test
-        void removeCustomer_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
-            assertThrows(IllegalArgumentException.class, () -> customerService.removeCustomer(0L));
+        verifyNoInteractions(customerRepository);
+    }
 
-            verifyNoInteractions(customerRepository);
-        }
+    @Test
+    void removeCustomer_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
+        assertThrows(IllegalArgumentException.class, () -> customerService.removeCustomer(0L));
 
-        @Test
-        void removeCustomer_shouldThrowCustomerNotFoundException_whenCustomerNotFound() {
-            when(customerRepository.getById(99L)).thenReturn(Optional.empty());
+        verifyNoInteractions(customerRepository);
+    }
 
-            assertThrows(CustomerNotFoundException.class, () -> customerService.removeCustomer(99L));
+    @Test
+    void removeCustomer_shouldThrowCustomerNotFoundException_whenCustomerNotFound() {
+        when(customerRepository.getById(99L)).thenReturn(Optional.empty());
 
-            verify(customerRepository).getById(99L);
-            verify(customerRepository, never()).updateCustomer(anyLong(), any(Customer.class));
-        }
+        assertThrows(CustomerNotFoundException.class, () -> customerService.removeCustomer(99L));
+
+        verify(customerRepository).getById(99L);
+        verify(customerRepository, never()).updateCustomer(anyLong(), any(Customer.class));
+    }
 
     private Customer createCustomer() {
         return new Customer(1L, "Ivan", "Ivanov",
@@ -318,9 +323,9 @@ import static org.mockito.Mockito.*;
                 new Customer(1L, "Ivan", "Ivanov",
                         "ivanov@gmail.com", "+48225476856", true),
                 new Customer(2L, "Alex", "Petrov",
-                        "petrov@gmail.com", "+487372884", true ),
+                        "petrov@gmail.com", "+487372884", true),
                 new Customer(3L, "Pavel", "Smirnov",
                         "smirnov@gmail.com", "+4822547883", false)
-                );
+        );
     }
 }

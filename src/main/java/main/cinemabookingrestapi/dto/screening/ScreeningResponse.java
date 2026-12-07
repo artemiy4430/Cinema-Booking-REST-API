@@ -7,18 +7,28 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 public class ScreeningResponse {
+    private Long id;
     private Long movieId;
     private Long hallId;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private BigDecimal price;
 
-    public ScreeningResponse(Long movieId, Long hallId, LocalDateTime startTime, LocalDateTime endTime ,BigDecimal price) {
+    public ScreeningResponse(Long id, Long movieId, Long hallId, LocalDateTime startTime, LocalDateTime endTime ,BigDecimal price) {
+        this.id = id;
         this.movieId = movieId;
         this.hallId = hallId;
         this.startTime = startTime;
         this.endTime = endTime;
         this.price = price;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public Long getMovieId() {
@@ -75,6 +85,7 @@ public class ScreeningResponse {
 
     public static ScreeningResponse fromEntity(Screening screening) {
         return new ScreeningResponse(
+                screening.getId(),
                 screening.getMovieId(),
                 screening.getHallId(),
                 screening.getStartAt(),

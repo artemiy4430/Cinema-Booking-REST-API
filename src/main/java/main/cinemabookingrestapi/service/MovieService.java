@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.service;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.movie.CreateMovieRequest;
 import main.cinemabookingrestapi.dto.movie.MovieFilterRequest;
 import main.cinemabookingrestapi.dto.movie.MovieResponse;
@@ -21,10 +22,12 @@ import java.util.Optional;
 public class MovieService {
     private final MovieRepository movieRepository;
     private final ScreeningRepository screeningRepository;
+    private final CinemaLock cinemaLock;
 
-    public MovieService(MovieRepository movieRepository, ScreeningRepository screeningRepository) {
+    public MovieService(MovieRepository movieRepository, ScreeningRepository screeningRepository, CinemaLock cinemaLock) {
         this.movieRepository = movieRepository;
         this.screeningRepository = screeningRepository;
+        this.cinemaLock = cinemaLock;
     }
 
     public List<Movie> getAll() {
@@ -40,46 +43,57 @@ public class MovieService {
     public synchronized MovieResponse addMovie(CreateMovieRequest request) {
         if (request == null) throw new IllegalArgumentException();
 
-        List<Movie> movies = movieRepository.getAll();
+        synchronized (cinemaLock) {
+            List<Movie> movies = movieRepository.getAll();
 
-        boolean isPresent = movies.stream()
-                .anyMatch(m -> Objects.equals(m.getTitle(), request.getTitle()));
+            boolean isPresent = movies.stream()
+                    .anyMatch(m -> Objects.equals(m.getTitle(), request.getTitle()));
 
-        if (isPresent) throw new MovieAlreadyExistsException();
+            if (isPresent) throw new MovieAlreadyExistsException();
 
-        Movie movie = request.toEntity();
+            Movie movie = request.toEntity();
 
-        movie.setActive(true);
+            movie.setActive(true);
 
-        Movie savedMovie = movieRepository.addMovie(movie);
+            Movie savedMovie = movieRepository.addMovie(movie);
 
-        if (savedMovie == null) throw new IllegalArgumentException();
+            if (savedMovie == null) throw new IllegalArgumentException();
 
-        return MovieResponse.fromEntity(savedMovie);
+            return MovieResponse.fromEntity(savedMovie);
+        }
     }
 
     public synchronized MovieResponse updateMovie(Long id, UpdateMovieRequest request) {
         if (request == null) throw new IllegalArgumentException();
 
-        Movie movie = movieRepository.getById(id).orElseThrow(() -> new MovieNotFoundException(id));
-        List<Movie> movies = movieRepository.getAll();
+        synchronized (cinemaLock) {
 
-        boolean isPresent = movies.stream()
-                .filter(m -> !Objects.equals(m.getId(), id))
-                .anyMatch(m -> Objects.equals(m.getTitle(), request.getTitle()));
+            Movie movie = movieRepository.getById(id).orElseThrow(() -> new MovieNotFoundException(id));
+            List<Movie> movies = movieRepository.getAll();
 
-        if (isPresent) throw new MovieAlreadyExistsException();
+            boolean isPresent = movies.stream()
+                    .filter(m -> !Objects.equals(m.getId(), id))
+                    .anyMatch(m -> Objects.equals(m.getTitle(), request.getTitle()));
 
-        Movie updatedMovie = movieRepository.updateMovie(id, request.updateMovie(movie))
-                .orElseThrow(() -> new MovieNotFoundException(id));
+            if (isPresent) throw new MovieAlreadyExistsException();
 
-        return MovieResponse.fromEntity(updatedMovie);
+            if (request.getDurationMinutes() != movie.getDurationMinutes() &&
+                    screeningRepository.getAll().stream().filter(Screening::isActive)
+                            .anyMatch(s -> Objects.equals(s.getMovieId(), id))) {
+              throw new MovieIsPresentInScreeningException(id);
+            }
+
+            Movie updatedMovie = movieRepository.updateMovie(id, request.updateMovie(movie))
+                    .orElseThrow(() -> new MovieNotFoundException(id));
+
+            return MovieResponse.fromEntity(updatedMovie);
+        }
     }
 
     public void removeMovie(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
-        synchronized (movieRepository) {
+        synchronized (cinemaLock) {
 
             Movie movie = movieRepository.getById(id)
                     .orElseThrow(() -> new MovieNotFoundException(id));

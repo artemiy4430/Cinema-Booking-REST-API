@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.services;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.booking.CancelBookingResponse;
 import main.cinemabookingrestapi.dto.booking.CreateBookingResponse;
 import main.cinemabookingrestapi.dto.booking.CreateBookingRequest;
@@ -56,6 +57,9 @@ public class BookingServiceTest {
 
     @Spy // создаёт «шпион»-обёртку над реальным объектом
     private Clock clock = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), ZoneOffset.UTC);
+
+    @Spy
+    private CinemaLock cinemaLock = new CinemaLock();
 
     @InjectMocks
     private BookingService bookingService;
@@ -280,6 +284,14 @@ public class BookingServiceTest {
         assertEquals(savedBooking.getTotalPrice(),
                 screening.getPrice().multiply(BigDecimal.valueOf(request.getSeats().size())));
     }
+
+    @Test
+    void addBooking_shouldThrowIllegalArgumentException_whenBookedSeatsAmountExceedsSix() {
+        assertThrows(IllegalArgumentException.class, () -> bookingService.addBooking(new CreateBookingRequest(1L,
+                1L, List.of("A1", "A2", "A3", "A4", "A5", "A6", "A7"))));
+        verifyNoInteractions(customerRepository, screeningRepository, hallRepository, bookingRepository);
+    }
+
 
 
     @Test

@@ -18,7 +18,8 @@ public class JsonBookingRepository extends JsonRepository<Booking> implements Bo
 
     public JsonBookingRepository(JsonMapper jsonMapper, @Value("./data/bookings.json") String filePath,
                                  JsonMaxIdRepository maxIdRepository) {
-        super(jsonMapper, Path.of(filePath), new TypeReference<List<Booking>>(){});
+        super(jsonMapper, Path.of(filePath), new TypeReference<List<Booking>>() {
+        });
         this.maxIdRepository = maxIdRepository;
     }
 
@@ -38,7 +39,7 @@ public class JsonBookingRepository extends JsonRepository<Booking> implements Bo
     }
 
     @Override
-    public List<Booking> getByScreeningId(Long screeningId) {
+    public synchronized List<Booking> getByScreeningId(Long screeningId) {
         return readEntities().stream().filter(b -> Objects.equals(b.getScreeningId(), screeningId)).toList();
     }
 

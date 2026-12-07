@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.services;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.hall.CreateHallRequest;
 import main.cinemabookingrestapi.dto.hall.HallResponse;
 import main.cinemabookingrestapi.dto.hall.UpdateHallRequest;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -39,6 +41,9 @@ public class HallServiceTest {
 
     @InjectMocks
     private HallService hallService;
+
+    @Spy
+    private CinemaLock cinemaLock = new CinemaLock();
 
     @Test
     void getAll_shouldReturnEmptyList() {

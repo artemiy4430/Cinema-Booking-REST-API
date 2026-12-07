@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.services;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.screening.CreateScreeningRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningFilterRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningResponse;
@@ -52,6 +53,9 @@ public class ScreeningServiceTest {
 
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC);
+
+    @Spy
+    private CinemaLock cinemaLock = new CinemaLock();
 
     @InjectMocks
     private ScreeningService screeningService;

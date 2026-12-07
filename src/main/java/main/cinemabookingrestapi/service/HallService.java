@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.service;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.hall.CreateHallRequest;
 import main.cinemabookingrestapi.dto.hall.HallResponse;
 import main.cinemabookingrestapi.dto.hall.UpdateHallRequest;
@@ -19,10 +20,12 @@ import java.util.Optional;
 public class HallService {
     private final HallRepository hallRepository;
     private final ScreeningRepository screeningRepository;
+    private final CinemaLock cinemaLock;
 
-    public HallService(HallRepository hallRepository, ScreeningRepository screeningRepository) {
+    public HallService(HallRepository hallRepository, ScreeningRepository screeningRepository, CinemaLock cinemaLock) {
         this.hallRepository = hallRepository;
         this.screeningRepository = screeningRepository;
+        this.cinemaLock = cinemaLock;
     }
 
     public List<Hall> getAll() {
@@ -43,48 +46,56 @@ public class HallService {
         return hall;
     }
 
-    public synchronized HallResponse addHall(CreateHallRequest createHallRequest) {
+    public  HallResponse addHall(CreateHallRequest createHallRequest) {
         if (createHallRequest == null) throw new IllegalArgumentException();
 
-        if (hallRepository.getByName(createHallRequest.getName()).isPresent()) {
-            throw new HallNameAlreadyExistsException(createHallRequest.getName());
+        synchronized (cinemaLock) {
+
+            if (hallRepository.getByName(createHallRequest.getName()).isPresent()) {
+                throw new HallNameAlreadyExistsException(createHallRequest.getName());
+            }
+
+            Hall hall = hallRepository.addHall(createHallRequest.toEntity());
+
+            return HallResponse.fromEntity(hall);
         }
-
-        Hall hall = hallRepository.addHall(createHallRequest.toEntity());
-
-        return HallResponse.fromEntity(hall);
     }
 
-    public synchronized HallResponse updateHall(Long id, UpdateHallRequest updateHallRequest) {
+    public HallResponse updateHall(Long id, UpdateHallRequest updateHallRequest) {
         if (updateHallRequest == null) throw new IllegalArgumentException();
 
-        Hall hall = hallRepository.getById(id).orElseThrow(() -> new HallNotFoundException(id));
+        synchronized (cinemaLock) {
+            Hall hall = hallRepository.getById(id).orElseThrow(() -> new HallNotFoundException(id));
 
-        boolean isPresentInScreening = screeningRepository.getAll().stream()
-                .anyMatch(s -> Objects.equals(s.getHallId(), id));
+            boolean isPresentInScreening = screeningRepository.getAll().stream()
+                    .anyMatch(s -> Objects.equals(s.getHallId(), id));
 
-        if (isPresentInScreening) throw new HallIsPresentInScreeningException(hall.getId());
+            if (isPresentInScreening) throw new HallIsPresentInScreeningException(hall.getId());
 
-        boolean isNameTaken = hallRepository
-                .getAll()
-                .stream().anyMatch(h -> !Objects.equals(hall.getId(), h.getId())
-                        && Objects.equals(h.getName(), updateHallRequest.getName()));
+            boolean isNameTaken = hallRepository
+                    .getAll()
+                    .stream().anyMatch(h -> !Objects.equals(hall.getId(), h.getId())
+                            && Objects.equals(h.getName(), updateHallRequest.getName()));
 
-        if (isNameTaken) throw new HallNameAlreadyExistsException(updateHallRequest.getName());
+            if (isNameTaken) throw new HallNameAlreadyExistsException(updateHallRequest.getName());
 
-        Hall newHall = hallRepository.updateHall(id, updateHallRequest.updateHall(hall))
-                .orElseThrow(IllegalArgumentException::new);
+            Hall newHall = hallRepository.updateHall(id, updateHallRequest.updateHall(hall))
+                    .orElseThrow(IllegalArgumentException::new);
 
-        return HallResponse.fromEntity(newHall);
+            return HallResponse.fromEntity(newHall);
+        }
     }
 
     public void removeHall(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
-        Hall hall = hallRepository.getById(id).orElseThrow(() -> new HallNotFoundException(id));
+        synchronized (cinemaLock) {
 
-        hall.setActive(false);
+            Hall hall = hallRepository.getById(id).orElseThrow(() -> new HallNotFoundException(id));
 
-        hallRepository.updateHall(id, hall);
+            hall.setActive(false);
+
+            hallRepository.updateHall(id, hall);
+        }
     }
 }

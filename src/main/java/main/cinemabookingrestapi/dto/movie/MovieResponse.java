@@ -7,18 +7,28 @@ import java.math.BigDecimal;
 import java.util.Objects;
 
 public class MovieResponse {
+    private Long id;
     private String title;
     private String genre;
     private int durationMinutes;
     private int ageRating;
     private BigDecimal basePrice;
 
-    public MovieResponse(String title, String genre, int durationMinutes, int ageRating, BigDecimal basePrice) {
+    public MovieResponse(Long id,  String title, String genre, int durationMinutes, int ageRating, BigDecimal basePrice) {
+        this.id = id;
         this.title = title;
         this.genre = genre;
         this.durationMinutes = durationMinutes;
         this.ageRating = ageRating;
         this.basePrice = basePrice;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getTitle() {
@@ -75,6 +85,7 @@ public class MovieResponse {
 
     public static MovieResponse fromEntity(Movie movie) {
         return new MovieResponse(
+                movie.getId(),
                 movie.getTitle(),
                 movie.getGenre(),
                 movie.getDurationMinutes(),

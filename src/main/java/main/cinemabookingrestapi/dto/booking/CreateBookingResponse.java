@@ -7,19 +7,30 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public class CreateBookingResponse {
-   private BigDecimal totalPrice;
+    private Long id;
 
-   private LocalDateTime createAt;
+    private BigDecimal totalPrice;
 
-   private BookingStatus status;
+    private LocalDateTime createAt;
 
-    public CreateBookingResponse(BigDecimal totalPrice, LocalDateTime createAt, BookingStatus status) {
+    private BookingStatus status;
+
+    public CreateBookingResponse(Long id, BigDecimal totalPrice, LocalDateTime createAt, BookingStatus status) {
+        this.id = id;
         this.totalPrice = totalPrice;
         this.createAt = createAt;
         this.status = status;
     }
 
     public CreateBookingResponse() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public BigDecimal getTotalPrice() {
@@ -49,6 +60,7 @@ public class CreateBookingResponse {
     public static CreateBookingResponse fromEntity(Booking booking) {
         CreateBookingResponse response = new CreateBookingResponse();
 
+        response.setId(booking.getId());
         response.setTotalPrice(booking.getTotalPrice());
         response.setCreateAt(booking.getCreateAt());
         response.setStatus(booking.getStatus());

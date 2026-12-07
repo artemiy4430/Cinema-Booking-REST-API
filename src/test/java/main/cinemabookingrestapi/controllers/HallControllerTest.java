@@ -98,8 +98,9 @@ public class HallControllerTest {
 
     @Test
     void addHall_shouldReturnStatusCreatedAndHallResponse_whenRequestIsValid() {
+        Long hallId = 1L;
         CreateHallRequest request = new CreateHallRequest("Green Hall", 10, 15);
-        HallResponse expectedResponse = new HallResponse("Green Hall", 10, 15);
+        HallResponse expectedResponse = new HallResponse(hallId, "Green Hall", 10, 15);
 
         when(hallService.addHall(request)).thenReturn(expectedResponse);
 
@@ -136,7 +137,7 @@ public class HallControllerTest {
     void updateHall_shouldReturnStatusAcceptedAndHallResponse_whenRequestIsValid() {
         Long hallId = 1L;
         UpdateHallRequest request = new UpdateHallRequest("Gold Hall", 10, 14);
-        HallResponse expectedResponse = new HallResponse("Gold Hall", 10, 14);
+        HallResponse expectedResponse = new HallResponse(hallId, "Gold Hall", 10, 14);
 
         when(hallService.updateHall(hallId, request)).thenReturn(expectedResponse);
 

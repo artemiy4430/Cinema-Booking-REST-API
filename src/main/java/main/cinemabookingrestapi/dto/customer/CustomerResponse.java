@@ -9,6 +9,7 @@ import main.cinemabookingrestapi.entity.Customer;
 import java.util.Objects;
 
 public class CustomerResponse {
+    private Long id;
 
     @Size(min = 2, max = 50, message = "имя должно быть от 2 до 50 символов")
     @NotBlank
@@ -26,7 +27,8 @@ public class CustomerResponse {
     @Pattern(regexp = "^\\+?\\d{1,15}$", message = "inappropriate format")
     private String phoneNumber;
 
-    public CustomerResponse(String name, String surname, String email, String phoneNumber) {
+    public CustomerResponse(Long id, String name, String surname, String email, String phoneNumber) {
+        this.id = id;
         this.name = name;
         this.surname = surname;
         this.email = email;
@@ -34,6 +36,14 @@ public class CustomerResponse {
     }
 
     public CustomerResponse() {
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getName() {
@@ -71,6 +81,7 @@ public class CustomerResponse {
     public static CustomerResponse fromEntity(Customer customer) {
         CustomerResponse response = new CustomerResponse();
 
+        response.setId(customer.getId());
         response.setName(customer.getName());
         response.setSurname(customer.getSurname());
         response.setEmail(customer.getEmail());

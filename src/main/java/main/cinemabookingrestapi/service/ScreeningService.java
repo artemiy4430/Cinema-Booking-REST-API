@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.service;
 
+import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.screening.CreateScreeningRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningFilterRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningResponse;
@@ -34,14 +35,16 @@ public class ScreeningService {
     private final BookingRepository bookingRepository;
     private final MovieRepository movieRepository;
     private final HallRepository hallRepository;
+    private final CinemaLock cinemaLock;
     private final Clock clock;
 
     public ScreeningService(ScreeningRepository screeningRepository, BookingRepository bookingRepository, MovieRepository movieRepository,
-                            HallRepository hallRepository, Clock clock) {
+                            HallRepository hallRepository, CinemaLock cinemaLock, Clock clock) {
         this.screeningRepository = screeningRepository;
         this.bookingRepository = bookingRepository;
         this.movieRepository = movieRepository;
         this.hallRepository = hallRepository;
+        this.cinemaLock = cinemaLock;
         this.clock = clock;
     }
 
@@ -63,8 +66,7 @@ public class ScreeningService {
                 || request.getMovieId() == null || request.getStartAt() == null || request.getPrice() == null
                 || request.getPrice().compareTo(BigDecimal.ZERO) <= 0) throw new IllegalArgumentException();
 
-        synchronized (movieRepository) {
-
+        synchronized (cinemaLock) {
             Movie movie = movieRepository
                     .getById(request.getMovieId()).orElseThrow(() -> new MovieNotFoundException(request.getMovieId()));
 
@@ -121,14 +123,16 @@ public class ScreeningService {
     public void removeScreening(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
-        Screening screening = screeningRepository.getById(id)
-                .orElseThrow(() -> new ScreeningNotFoundException(id));
+        synchronized (cinemaLock) {
+            Screening screening = screeningRepository.getById(id)
+                    .orElseThrow(() -> new ScreeningNotFoundException(id));
 
-        boolean isScreeningPresentInBooking = bookingRepository.getAll()
-                .stream().anyMatch(b -> Objects.equals(b.getScreeningId(), id));
+            boolean isScreeningPresentInBooking = bookingRepository.getAll()
+                    .stream().anyMatch(b -> Objects.equals(b.getScreeningId(), id));
 
-        if (isScreeningPresentInBooking) throw new ScreeningIsPresentInBookingException(id);
+            if (isScreeningPresentInBooking) throw new ScreeningIsPresentInBookingException(id);
 
-        screeningRepository.removeScreening(id);
+            screeningRepository.removeScreening(id);
+        }
     }
 }
