@@ -18,4 +18,5 @@ public interface HallRepository {
     boolean removeHall(Long id);
 
     Optional<Hall> getByName(String name);
+
 }

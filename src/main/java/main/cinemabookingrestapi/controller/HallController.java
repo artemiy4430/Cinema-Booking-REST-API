@@ -38,7 +38,7 @@ public class HallController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @PostMapping("/{id}")
+    @PutMapping("/{id}")
     public ResponseEntity<HallResponse> updateHall(@PathVariable Long id, @Valid @RequestBody UpdateHallRequest request) {
         HallResponse response = hallService.updateHall(id, request);
 

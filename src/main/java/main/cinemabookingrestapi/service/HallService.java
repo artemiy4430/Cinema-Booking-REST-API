@@ -46,7 +46,7 @@ public class HallService {
         return hall;
     }
 
-    public  HallResponse addHall(CreateHallRequest createHallRequest) {
+    public HallResponse addHall(CreateHallRequest createHallRequest) {
         if (createHallRequest == null) throw new IllegalArgumentException();
 
         synchronized (cinemaLock) {

@@ -4,12 +4,14 @@ import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.screening.CreateScreeningRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningFilterRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningResponse;
+import main.cinemabookingrestapi.entity.Booking;
 import main.cinemabookingrestapi.entity.Hall;
 import main.cinemabookingrestapi.entity.Movie;
 import main.cinemabookingrestapi.entity.Screening;
 import main.cinemabookingrestapi.exception.inactive.InactiveHallException;
 import main.cinemabookingrestapi.exception.inactive.InactiveMovieException;
 import main.cinemabookingrestapi.exception.isPresentException.ScreeningIsPresentInBookingException;
+import main.cinemabookingrestapi.exception.notFound.BookingNotFoundException;
 import main.cinemabookingrestapi.exception.notFound.HallNotFoundException;
 import main.cinemabookingrestapi.exception.notFound.MovieNotFoundException;
 import main.cinemabookingrestapi.exception.notFound.ScreeningNotFoundException;
@@ -24,9 +26,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 
 @Service
 public class ScreeningService {
@@ -135,4 +135,48 @@ public class ScreeningService {
             screeningRepository.removeScreening(id);
         }
     }
+
+    public List<String> getAvailableSeats(Long id) {
+        if (id == null || id < 1) throw new IllegalArgumentException();
+
+        Screening screening = screeningRepository.getById(id).orElseThrow((() -> new ScreeningNotFoundException(id)));
+        Hall hall = hallRepository.getById(screening.getHallId())
+                .orElseThrow(() -> new HallNotFoundException(screening.getHallId()));
+        Booking booking = bookingRepository.getByScreeningId(id).get(0);
+
+        if (booking == null) throw new BookingNotFoundException();
+
+        Set<String> seats = new HashSet<>(generateSeats(hall));
+
+        seats.addAll(booking.getSeats());
+
+        return new ArrayList<>(seats);
+    }
+
+    public List<String> generateSeats(Hall hall) {
+        List<String> seats = new ArrayList<>();
+
+        for (int i = 1; i <= hall.getRows(); i++) {
+            String rowLabel = toRowLabel(i);
+
+            for (int j = 1; j <= hall.getId(); j++) {
+                seats.add(rowLabel + j);
+            }
+        }
+        return seats;
+    }
+
+    private String toRowLabel(int rowNumber) {
+        StringBuilder sb = new StringBuilder();
+
+        while (rowNumber > 0) {
+            rowNumber--;
+            char letter = (char) ('A' + (rowNumber % 26));
+            sb.append(letter);
+            rowNumber /= 26;
+        }
+
+        return sb.reverse().toString();
+    }
+
 }

@@ -1,10 +1,10 @@
 package main.cinemabookingrestapi.controller;
 
 import jakarta.validation.Valid;
-import main.cinemabookingrestapi.dto.booking.CancelBookingResponse;
-import main.cinemabookingrestapi.dto.booking.CreateBookingRequest;
-import main.cinemabookingrestapi.dto.booking.CreateBookingResponse;
+import main.cinemabookingrestapi.dto.booking.*;
+import main.cinemabookingrestapi.dto.movie.MovieFilterRequest;
 import main.cinemabookingrestapi.entity.Booking;
+import main.cinemabookingrestapi.entity.BookingStatus;
 import main.cinemabookingrestapi.service.BookingService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,8 +23,13 @@ public class BookingController {
     }
 
     @GetMapping
-    public List<Booking> getAll() {
-        return bookingService.getAll();
+    public ResponseEntity<List<BookingFilterResponse>> getBookings(@RequestParam(required = false) Long customerId,
+                                                                   @RequestParam(required = false) Long screeningId,
+                                                                   @RequestParam(required = false)BookingStatus status) {
+        BookingFilterRequest request = new BookingFilterRequest(customerId, screeningId, status);
+        List<BookingFilterResponse> bookings = bookingService.getFilteredBooking(request);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(bookings);
     }
 
     @GetMapping("/{id}")

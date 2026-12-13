@@ -1,9 +1,7 @@
 package main.cinemabookingrestapi.service;
 
 import main.cinemabookingrestapi.config.CinemaLock;
-import main.cinemabookingrestapi.dto.booking.CancelBookingResponse;
-import main.cinemabookingrestapi.dto.booking.CreateBookingResponse;
-import main.cinemabookingrestapi.dto.booking.CreateBookingRequest;
+import main.cinemabookingrestapi.dto.booking.*;
 import main.cinemabookingrestapi.entity.*;
 import main.cinemabookingrestapi.exception.alreadyCancelled.BookingAlreadyCancelledException;
 import main.cinemabookingrestapi.exception.inactive.InactiveCustomerException;
@@ -165,26 +163,51 @@ public class BookingService {
         }
     }
 
+    public List<BookingFilterResponse> getFilteredBooking(BookingFilterRequest request) {
+        if (request == null) throw new IllegalArgumentException();
+        List<Booking> bookings = bookingRepository.getAll();
+
+        if (request.getCustomerId().isPresent() || request.getScreeningId().isPresent() || request.getStatus().isPresent()) {
+            bookings  = bookings.stream()
+                    .filter(b -> request.getCustomerId().isEmpty()
+                            || request.getCustomerId().get().equals(b.getCustomerId()))
+                    .filter(b -> request.getScreeningId().isEmpty()
+                            || request.getScreeningId().get().equals(b.getScreeningId()))
+                    .filter(b -> request.getStatus().isEmpty() || request.getStatus().get() == b.getStatus())
+                    .toList();
+        }
+
+        return bookings.stream().map(BookingFilterResponse::fromEntity).toList();
+    }
+
     private boolean isSeatValidInHall(String seat, Hall hall) {
         if (seat == null || !seat.matches("^[A-Z]+[1-9]\\d*$")) {
             return false;
         }
-
         int i = 0;
+
         while (i < seat.length() && Character.isLetter(seat.charAt(i))) {
             i++;
         }
-
         String rowPart = seat.substring(0, i);
-        int seatNumber = Integer.parseInt(seat.substring(i));
+        int seatNumber;
 
+        try {
+            seatNumber = Integer.parseInt(seat.substring(i));
+        } catch (NumberFormatException e) {
+            return false;
+        }
+
+        if (seatNumber < 1 || seatNumber > hall.getSeatsPerRow()) {
+            return false;
+        }
         int rowNumber = 0;
+
         for (char c : rowPart.toCharArray()) {
             rowNumber = rowNumber * 26 + (c - 'A' + 1);
         }
 
-        return rowNumber >= 1 && rowNumber <= hall.getRows()
-                && seatNumber >= 1 && seatNumber <= hall.getSeatsPerRow();
+        return rowNumber >= 1 && rowNumber <= hall.getRows();
     }
 
 }
