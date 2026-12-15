@@ -4,10 +4,7 @@ import main.cinemabookingrestapi.config.CinemaLock;
 import main.cinemabookingrestapi.dto.screening.CreateScreeningRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningFilterRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningResponse;
-import main.cinemabookingrestapi.entity.Booking;
-import main.cinemabookingrestapi.entity.Hall;
-import main.cinemabookingrestapi.entity.Movie;
-import main.cinemabookingrestapi.entity.Screening;
+import main.cinemabookingrestapi.entity.*;
 import main.cinemabookingrestapi.exception.inactive.InactiveHallException;
 import main.cinemabookingrestapi.exception.inactive.InactiveMovieException;
 import main.cinemabookingrestapi.exception.isPresentException.ScreeningIsPresentInBookingException;
@@ -27,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class ScreeningService {
@@ -142,15 +140,14 @@ public class ScreeningService {
         Screening screening = screeningRepository.getById(id).orElseThrow((() -> new ScreeningNotFoundException(id)));
         Hall hall = hallRepository.getById(screening.getHallId())
                 .orElseThrow(() -> new HallNotFoundException(screening.getHallId()));
-        Booking booking = bookingRepository.getByScreeningId(id).get(0);
+        Set<String> bookedSeats = bookingRepository.getByScreeningId(id).stream()
+                .filter(b -> b.getStatus() == BookingStatus.ACTIVE)
+                .flatMap(b -> b.getSeats().stream())
+                .collect(Collectors.toSet());
 
-        if (booking == null) throw new BookingNotFoundException();
-
-        Set<String> seats = new HashSet<>(generateSeats(hall));
-
-        seats.addAll(booking.getSeats());
-
-        return new ArrayList<>(seats);
+        return generateSeats(hall).stream()
+                .filter(seat -> !bookedSeats.contains(seat))
+                .toList();
     }
 
     public List<String> generateSeats(Hall hall) {
@@ -159,7 +156,7 @@ public class ScreeningService {
         for (int i = 1; i <= hall.getRows(); i++) {
             String rowLabel = toRowLabel(i);
 
-            for (int j = 1; j <= hall.getId(); j++) {
+            for (int j = 1; j <= hall.getSeatsPerRow(); j++) {
                 seats.add(rowLabel + j);
             }
         }
