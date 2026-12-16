@@ -4,7 +4,6 @@ import jakarta.validation.Valid;
 import main.cinemabookingrestapi.dto.screening.CreateScreeningRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningFilterRequest;
 import main.cinemabookingrestapi.dto.screening.ScreeningResponse;
-import main.cinemabookingrestapi.entity.Screening;
 import main.cinemabookingrestapi.service.ScreeningService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,10 +23,10 @@ public class ScreeningController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ScreeningResponse>> getMovies(@RequestParam(required = false) Long movieId,
-                                                             @RequestParam(required = false) Long hallId,
-                                                             @RequestParam(required = false) LocalDateTime startAt,
-                                                             @RequestParam(required = false) Boolean isActive
+    public ResponseEntity<List<ScreeningResponse>> getScreenings(@RequestParam(required = false) Long movieId,
+                                                                 @RequestParam(required = false) Long hallId,
+                                                                 @RequestParam(required = false) LocalDateTime startAt,
+                                                                 @RequestParam(required = false) Boolean isActive
     ) {
         ScreeningFilterRequest request = new ScreeningFilterRequest(movieId, hallId, startAt, isActive);
 
@@ -37,8 +36,13 @@ public class ScreeningController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Screening> getById(@PathVariable Long id) {
-        return screeningService.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<ScreeningResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(screeningService.getById(id));
+    }
+
+    @GetMapping("/{id}/by-screenings")
+    public ResponseEntity<List<String>> getAvailableSeats(@PathVariable Long id) {
+        return ResponseEntity.ok(screeningService.getAvailableSeats(id));
     }
 
     @PostMapping

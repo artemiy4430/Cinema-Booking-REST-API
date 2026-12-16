@@ -22,13 +22,20 @@ public class HallController {
     }
 
     @GetMapping
-    public List<Hall> getAll() {
-        return hallService.getAll();
+    public ResponseEntity<List<HallResponse>> getAll() {
+        return ResponseEntity.ok(hallService.getAll());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Hall> getById(@PathVariable Long id) {
-        return hallService.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<HallResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(hallService.getById(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<HallResponse>> filterHallByActive(@RequestParam(required = false) Boolean isActive) {
+        List<HallResponse> halls = hallService.filterHallByActive(isActive);
+
+        return ResponseEntity.ok(halls);
     }
 
     @PostMapping

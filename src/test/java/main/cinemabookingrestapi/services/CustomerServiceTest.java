@@ -43,7 +43,7 @@ public class CustomerServiceTest {
     void getAll_shouldReturnEmptyList() {
         when(customerRepository.getAll()).thenReturn(Collections.emptyList());
 
-        List<Customer> customers = customerService.getAll();
+        List<CustomerResponse> customers = customerService.getAll();
 
         assertNotNull(customers);
         assertTrue(customers.isEmpty());
@@ -52,34 +52,35 @@ public class CustomerServiceTest {
     }
 
     @Test
-    void getAll_shouldReturnListOfCustomers() {
+    void getAll_shouldReturnListOfCustomerResponses() {
         List<Customer> customerList = createList();
 
         when(customerRepository.getAll()).thenReturn(customerList);
 
-        List<Customer> customers = customerService.getAll();
+        List<CustomerResponse> customers = customerService.getAll();
 
         assertNotNull(customers);
         assertEquals(3, customers.size());
         assertEquals("Ivan", customers.get(0).getName());
-        assertFalse(customers.get(2).isActive());
+        assertEquals(customerList.get(0).getEmail(), customers.get(0).getEmail());
 
         verify(customerRepository).getAll();
     }
 
     @Test
-    void getById_shouldReturnCustomer() {
+    void getById_shouldReturnCustomerResponse() {
         Customer customer = createCustomer();
 
         when(customerRepository.getById(customer.getId())).thenReturn(Optional.of(customer));
 
-        Optional<Customer> customerOptional = customerService.getById(customer.getId());
+        CustomerResponse result = customerService.getById(customer.getId());
 
-        assertTrue(customerOptional.isPresent());
-        assertEquals(customer.getId(), customerOptional.get().getId());
-        assertEquals(customer.getEmail(), customerOptional.get().getEmail());
+        assertNotNull(result);
+        assertEquals(customer.getId(), result.getId());
+        assertEquals(customer.getName(), result.getName());
+        assertEquals(customer.getEmail(), result.getEmail());
 
-        verify(customerRepository).getById(1L);
+        verify(customerRepository).getById(customer.getId());
     }
 
     @Test
@@ -106,15 +107,17 @@ public class CustomerServiceTest {
     }
 
     @Test
-    void getByEmail_shouldReturnCustomer() {
+    void getByEmail_shouldReturnCustomerResponse() {
         Customer customer = createCustomer();
 
         when(customerRepository.getByEmail("ivanov@gmail.com")).thenReturn(Optional.of(customer));
 
-        Optional<Customer> result = customerService.getByEmail("ivanov@gmail.com");
+        CustomerResponse result = customerService.getByEmail("ivanov@gmail.com");
 
-        assertTrue(result.isPresent());
-        assertEquals("ivanov@gmail.com", result.get().getEmail());
+        assertNotNull(result);
+        assertEquals(customer.getId(), result.getId());
+        assertEquals(customer.getName(), result.getName());
+        assertEquals("ivanov@gmail.com", result.getEmail());
 
         verify(customerRepository).getByEmail("ivanov@gmail.com");
     }
@@ -137,22 +140,37 @@ public class CustomerServiceTest {
 
     @Test
     void addCustomer_shouldReturnCustomerResponseAndSetActiveTrue() {
-        CreateCustomerRequest request = new CreateCustomerRequest("Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333");
-        Customer savedCustomer = new Customer(4L, "Oleg", "Sidorov", "sidorov@gmail.com", "+48111222333", true);
+        CreateCustomerRequest request = new CreateCustomerRequest(
+                "Ivan",
+                "Ivanov",
+                "ivanov@gmail.com",
+                "+48123456789"
+        );
 
-        when(customerRepository.getAll()).thenReturn(createList());
-        when(customerRepository.addCustomer(any(Customer.class))).thenReturn(savedCustomer);
+        when(customerRepository.addCustomer(any(Customer.class))).thenAnswer(invocation -> {
+            Customer customer = invocation.getArgument(0);
+            customer.setId(1L);
+            return customer;
+        });
 
-        CustomerResponse response = customerService.addCustomer(request);
+        CustomerResponse result = customerService.addCustomer(request);
 
-        assertNotNull(response);
-        assertEquals("sidorov@gmail.com", response.getEmail());
+        ArgumentCaptor<Customer> captor = ArgumentCaptor.forClass(Customer.class);
+        verify(customerRepository).addCustomer(captor.capture());
+        Customer savedCustomer = captor.getValue();
 
-        ArgumentCaptor<Customer> customerCaptor = ArgumentCaptor.forClass(Customer.class);
-        verify(customerRepository).getAll();
-        verify(customerRepository).addCustomer(customerCaptor.capture());
+        assertEquals("Ivan", savedCustomer.getName());
+        assertEquals("Ivanov", savedCustomer.getSurname());
+        assertEquals("ivanov@gmail.com", savedCustomer.getEmail());
+        assertEquals("+48123456789", savedCustomer.getPhoneNumber());
+        assertTrue(savedCustomer.isActive());
 
-        assertTrue(customerCaptor.getValue().isActive());
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals("Ivan", result.getName());
+        assertEquals("Ivanov", result.getSurname());
+        assertEquals("ivanov@gmail.com", result.getEmail());
+        assertEquals("+48123456789", result.getPhoneNumber());
     }
 
     @Test
@@ -189,23 +207,44 @@ public class CustomerServiceTest {
 
     @Test
     void updateCustomer_shouldReturnUpdatedCustomerResponse() {
-        Customer existingCustomer = createCustomer();
-        UpdateCustomerRequest request = new UpdateCustomerRequest("Ivan", "Updated", "ivanov@gmail.com", "+48225476856");
-        Customer updatedCustomer = request.updateCustomer(existingCustomer);
+        Long customerId = 1L;
+        Customer existingCustomer = new Customer(
+                customerId,
+                "Old Name",
+                "Old Surname",
+                "old@gmail.com",
+                "+48111222333",
+                true
+        );
+        UpdateCustomerRequest request = new UpdateCustomerRequest(
+                "New Name",
+                "New Surname",
+                "new@gmail.com",
+                "+48999888777"
+        );
 
-        when(customerRepository.getById(1L)).thenReturn(Optional.of(existingCustomer));
-        when(customerRepository.getAll()).thenReturn(createList());
-        when(customerRepository.updateCustomer(eq(1L), any(Customer.class))).thenReturn(Optional.of(updatedCustomer));
+        when(customerRepository.getById(customerId)).thenReturn(Optional.of(existingCustomer));
+        when(customerRepository.updateCustomer(anyLong(), any(Customer.class)))
+                .thenAnswer(invocation -> Optional.of(invocation.getArgument(1)));
 
-        CustomerResponse response = customerService.updateCustomer(1L, request);
+        CustomerResponse result = customerService.updateCustomer(customerId, request);
 
-        assertNotNull(response);
-        assertEquals("Updated", response.getSurname());
-        assertEquals("ivanov@gmail.com", response.getEmail());
+        ArgumentCaptor<Customer> captor = ArgumentCaptor.forClass(Customer.class);
+        verify(customerRepository).updateCustomer(eq(customerId), captor.capture());
+        Customer updatedEntity = captor.getValue();
 
-        verify(customerRepository).getById(1L);
-        verify(customerRepository).getAll();
-        verify(customerRepository).updateCustomer(eq(1L), any(Customer.class));
+        assertEquals("New Name", updatedEntity.getName());
+        assertEquals("New Surname", updatedEntity.getSurname());
+        assertEquals("new@gmail.com", updatedEntity.getEmail());
+        assertEquals("+48999888777", updatedEntity.getPhoneNumber());
+        assertTrue(updatedEntity.isActive());
+
+        assertNotNull(result);
+        assertEquals(customerId, result.getId());
+        assertEquals("New Name", result.getName());
+        assertEquals("New Surname", result.getSurname());
+        assertEquals("new@gmail.com", result.getEmail());
+        assertEquals("+48999888777", result.getPhoneNumber());
     }
 
     @Test

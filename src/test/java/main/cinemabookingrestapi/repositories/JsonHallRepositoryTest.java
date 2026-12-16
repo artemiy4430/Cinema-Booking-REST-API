@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -36,7 +37,16 @@ public class JsonHallRepositoryTest {
 
     @Test
     void getAll_shouldReturnEmptyList_whenFileDoesNotExist() {
-       assertThat(repository.getAll().isEmpty());
+        Path nonExistentFile = tempDir.resolve("non_existent_halls.json");
+        JsonHallRepository emptyRepo = new JsonHallRepository(new JsonMapper(), nonExistentFile.toString(), maxIdRepository);
+
+        assertDoesNotThrow(() -> Files.deleteIfExists(nonExistentFile));
+        assertFalse(Files.exists(nonExistentFile));
+
+        List<Hall> result = emptyRepo.getAll();
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
     }
 
     @Test

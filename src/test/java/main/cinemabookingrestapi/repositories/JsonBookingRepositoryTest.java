@@ -7,6 +7,7 @@ import main.cinemabookingrestapi.repository.json.JsonMaxIdRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -90,37 +91,24 @@ public class JsonBookingRepositoryTest {
     }
 
     @Test
-    void getByCustomerId_shouldReturnOptional() {
-        List<Booking> bookings =  List.of(
-                new Booking(
-                        1L,
-                        1L,
-                        1L,
-                        List.of("A1", "A2", "A3"),
-                        BigDecimal.valueOf(120.00),
-                        LocalDateTime.of(2026, 11, 15, 10, 0),
-                        null,
-                        BookingStatus.ACTIVE
-                ),
-                new Booking(
-                        2L,
-                        1L,
-                        1L,
-                        List.of("B1", "B2"),
-                        BigDecimal.valueOf(80.00),
-                        LocalDateTime.of(2026, 11, 15, 11, 30),
-                        null,
-                        BookingStatus.ACTIVE
-                )
-        );
-        repository.addBooking(bookings.get(0));
-        repository.addBooking(bookings.get(1));
+    void getByCustomerId_shouldReturnMatchingBookingsOnly() {
+        repository.addBooking(new Booking(
+                null, 10L, 100L, List.of("A1"), BigDecimal.valueOf(50.00),
+                LocalDateTime.of(2026, 11, 15, 10, 0), null, BookingStatus.ACTIVE
+        ));
+        repository.addBooking(new Booking(
+                null, 10L, 101L, List.of("B2"), BigDecimal.valueOf(50.00),
+                LocalDateTime.of(2026, 11, 15, 12, 0), null, BookingStatus.ACTIVE
+        ));
+        repository.addBooking(new Booking(
+                null, 20L, 100L, List.of("C3"), BigDecimal.valueOf(50.00),
+                LocalDateTime.of(2026, 11, 15, 13, 0), null, BookingStatus.ACTIVE
+        ));
 
-        List<Booking> bookingsList = repository.getByCustomerID(bookings.get(0).getCustomerId());
+        List<Booking> result = repository.getByCustomerID(10L);
 
-        assertNotNull(bookingsList);
-        assertFalse(bookingsList.isEmpty());
-        assertEquals(2, bookingsList.size());
+        assertEquals(2, result.size());
+        assertTrue(result.stream().allMatch(b -> b.getCustomerId().equals(10L)));
     }
 
 
@@ -135,37 +123,24 @@ public class JsonBookingRepositoryTest {
     }
 
     @Test
-    void getByScreeningId_shouldReturnListOfBookings() {
-        List<Booking> bookings =  List.of(
-                new Booking(
-                        1L,
-                        1L,
-                        1L,
-                        List.of("A1", "A2", "A3"),
-                        BigDecimal.valueOf(120.00),
-                        LocalDateTime.of(2026, 11, 15, 10, 0),
-                        null,
-                        BookingStatus.ACTIVE
-                ),
-                new Booking(
-                        2L,
-                        2L,
-                        1L,
-                        List.of("B1", "B2"),
-                        BigDecimal.valueOf(80.00),
-                        LocalDateTime.of(2026, 11, 15, 11, 30),
-                        null,
-                        BookingStatus.ACTIVE
-                )
-        );
-        repository.addBooking(bookings.get(0));
-        repository.addBooking(bookings.get(1));
+    void getByScreeningId_shouldReturnMatchingBookingsOnly() {
+        repository.addBooking(new Booking(
+                null, 10L, 100L, List.of("A1"), BigDecimal.valueOf(50.00),
+                LocalDateTime.of(2026, 11, 15, 10, 0), null, BookingStatus.ACTIVE
+        ));
+       repository.addBooking(new Booking(
+                null, 20L, 100L, List.of("A2"), BigDecimal.valueOf(50.00),
+                LocalDateTime.of(2026, 11, 15, 11, 0), null, BookingStatus.ACTIVE
+        ));
+        repository.addBooking(new Booking(
+                null, 10L, 200L, List.of("B1"), BigDecimal.valueOf(50.00),
+                LocalDateTime.of(2026, 11, 15, 12, 0), null, BookingStatus.ACTIVE
+        ));
 
-        List<Booking> bookingList= repository.getByScreeningId(bookings.get(0).getScreeningId());
+        List<Booking> result = repository.getByScreeningId(100L);
 
-        assertNotNull(bookingList);
-        assertFalse(bookingList.isEmpty());
-        assertEquals(2, bookingList.size());
+        assertEquals(2, result.size());
+        assertTrue(result.stream().allMatch(b -> b.getScreeningId().equals(100L)));
     }
 
     @Test
@@ -217,25 +192,50 @@ public class JsonBookingRepositoryTest {
     }
 
     @Test
-    void cancelBooking_shouldReturnOptionalOfBooking() {
-        Booking booking = createBooking();
-        repository.addBooking(booking);
-        Booking updatedBooking = new Booking(
-                1L,
-                1L,
-                1L,
-                List.of("A1", "A2", "A3", "A4", "A5"),
-                new BigDecimal("900.00"),
-                LocalDateTime.of(2026, 11, 10, 12, 30),
+    void cancelBooking_shouldUpdateBookingInFileAndReturnOptional() {
+        Booking first = repository.addBooking(new Booking(
+                null, 1L, 1L, List.of("A1", "A2"),
+                BigDecimal.valueOf(100.00),
+                LocalDateTime.of(2026, 11, 15, 10, 0),
                 null,
                 BookingStatus.ACTIVE
+        ));
+        Booking second = repository.addBooking(new Booking(
+                null, 2L, 1L, List.of("B1"),
+                BigDecimal.valueOf(50.00),
+                LocalDateTime.of(2026, 11, 15, 11, 0),
+                null,
+                BookingStatus.ACTIVE
+        ));
+
+        LocalDateTime cancelledAt = LocalDateTime.of(2026, 11, 15, 12, 30);
+        Booking cancelledData = new Booking(
+                null,
+                first.getCustomerId(),
+                first.getScreeningId(),
+                first.getSeats(),
+                first.getTotalPrice(),
+                first.getCreateAt(),
+                cancelledAt,
+                BookingStatus.CANCELLED
         );
 
-        Optional<Booking> bookingOptional = repository.cancelBooking(booking.getId(), updatedBooking);
+        Optional<Booking> result = repository.cancelBooking(first.getId(), cancelledData);
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isPresent());
-        assertEquals(updatedBooking.getId(), bookingOptional.get().getId());
+        assertTrue(result.isPresent());
+        assertEquals(first.getId(), result.get().getId());
+        assertEquals(BookingStatus.CANCELLED, result.get().getStatus());
+        assertEquals(cancelledAt, result.get().getCancelledAt());
+
+        List<Booking> bookingsInFile = repository.readEntities();
+        assertEquals(2, bookingsInFile.size());
+
+        Booking persistedFirst = repository.getById(first.getId()).orElseThrow();
+        assertEquals(BookingStatus.CANCELLED, persistedFirst.getStatus());
+        assertEquals(cancelledAt, persistedFirst.getCancelledAt());
+
+        Booking persistedSecond = repository.getById(second.getId()).orElseThrow();
+        assertEquals(BookingStatus.ACTIVE, persistedSecond.getStatus());
     }
 
     private Booking createBooking() {

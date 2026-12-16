@@ -33,16 +33,22 @@ public class CustomerControllerTest {
     @InjectMocks
     private CustomerController customerController;
 
-
     @Test
     void getAll_shouldReturnAllCustomers() {
-        when(customerService.getAll()).thenReturn(createListCustomers());
+        List<CustomerResponse> expectedCustomers = createListCustomers().stream()
+                .map(CustomerResponse::fromEntity)
+                .toList();
 
-        List<Customer> result = customerController.getAll();
+        when(customerService.getAll()).thenReturn(expectedCustomers);
 
-        assertNotNull(result);
-        assertEquals(3, result.size());
-        assertEquals(1L, result.get(0).getId());
+        ResponseEntity<List<CustomerResponse>> response = customerController.getAll();
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedCustomers);
+        assertEquals(3, response.getBody().size());
+        assertEquals(1L, response.getBody().get(0).getId());
 
         verify(customerService).getAll();
     }
@@ -51,39 +57,29 @@ public class CustomerControllerTest {
     void getAll_shouldReturnEmptyList_whenServiceReturnsEmptyList() {
         when(customerService.getAll()).thenReturn(Collections.emptyList());
 
-        List<Customer> result = customerController.getAll();
+        ResponseEntity<List<CustomerResponse>> response = customerController.getAll();
 
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertTrue(response.getBody().isEmpty());
 
         verify(customerService).getAll();
     }
 
     @Test
     void getById_shouldReturnOk_whenCustomerExists() {
-        Customer customer = createCustomer();
+        CustomerResponse customerResponse = CustomerResponse.fromEntity(createCustomer());
 
-        when(customerService.getById(customer.getId())).thenReturn(Optional.of(customer));
+        when(customerService.getById(customerResponse.getId())).thenReturn(customerResponse);
 
-        ResponseEntity<Customer> response = customerController.getById(customer.getId());
+        ResponseEntity<CustomerResponse> response = customerController.getById(customerResponse.getId());
 
+        assertNotNull(response);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(customer);
+        assertThat(response.getBody()).isSameAs(customerResponse);
 
-        verify(customerService).getById(customer.getId());
-    }
-
-    @Test
-    void getById_shouldReturnStatusNotFound_whenCustomerDoesNotExist() {
-        Long incorrectId = 99L;
-
-        when(customerService.getById(incorrectId)).thenReturn(Optional.empty());
-
-        ResponseEntity<Customer> response = customerController.getById(incorrectId);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        verify(customerService).getById(incorrectId);
+        verify(customerService).getById(customerResponse.getId());
     }
 
     @Test
@@ -110,29 +106,17 @@ public class CustomerControllerTest {
 
     @Test
     void getByEmail_shouldReturnOk_whenCustomerExists() {
-        Customer customer = createCustomer();
+        CustomerResponse customerResponse = CustomerResponse.fromEntity(createCustomer());
 
-        when(customerService.getByEmail(customer.getEmail())).thenReturn(Optional.of(customer));
+        when(customerService.getByEmail(customerResponse.getEmail())).thenReturn(customerResponse);
 
-        ResponseEntity<Customer> response = customerController.getById(customer.getEmail());
+        ResponseEntity<CustomerResponse> response = customerController.getById(customerResponse.getEmail());
 
+        assertNotNull(response);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(customer);
+        assertThat(response.getBody()).isSameAs(customerResponse);
 
-        verify(customerService).getByEmail(customer.getEmail());
-    }
-
-    @Test
-    void getByEmail_shouldReturnStatusNotFound_whenCustomerDoesNotExist() {
-        String unknownEmail = "unknown@gmail.com";
-
-        when(customerService.getByEmail(unknownEmail)).thenReturn(Optional.empty());
-
-        ResponseEntity<Customer> response = customerController.getById(unknownEmail);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        verify(customerService).getByEmail(unknownEmail);
+        verify(customerService).getByEmail(customerResponse.getEmail());
     }
 
     @Test

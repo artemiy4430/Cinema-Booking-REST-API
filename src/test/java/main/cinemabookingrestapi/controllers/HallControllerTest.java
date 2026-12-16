@@ -18,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
@@ -35,13 +34,20 @@ public class HallControllerTest {
 
     @Test
     void getAll_shouldReturnAllHalls() {
-        when(hallService.getAll()).thenReturn(createListHalls());
+        List<HallResponse> expectedHalls = createListHalls().stream()
+                .map(HallResponse::fromEntity)
+                .toList();
 
-        List<Hall> result = hallController.getAll();
+        when(hallService.getAll()).thenReturn(expectedHalls);
 
-        assertNotNull(result);
-        assertEquals(3, result.size());
-        assertEquals(1L, result.get(0).getId());
+        ResponseEntity<List<HallResponse>> response = hallController.getAll();
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedHalls);
+        assertEquals(3, response.getBody().size());
+        assertEquals(1L, response.getBody().get(0).getId());
 
         verify(hallService).getAll();
     }
@@ -50,39 +56,29 @@ public class HallControllerTest {
     void getAll_shouldReturnEmptyList_whenServiceReturnsEmptyList() {
         when(hallService.getAll()).thenReturn(Collections.emptyList());
 
-        List<Hall> result = hallController.getAll();
+        ResponseEntity<List<HallResponse>> response = hallController.getAll();
 
-        assertNotNull(result);
-        assertTrue(result.isEmpty());
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertTrue(response.getBody().isEmpty());
 
         verify(hallService).getAll();
     }
 
     @Test
     void getById_shouldReturnOk_whenHallExists() {
-        Hall hall = createHall();
+        HallResponse hallResponse = HallResponse.fromEntity(createHall());
 
-        when(hallService.getById(hall.getId())).thenReturn(Optional.of(hall));
+        when(hallService.getById(hallResponse.getId())).thenReturn(hallResponse);
 
-        ResponseEntity<Hall> response = hallController.getById(hall.getId());
+        ResponseEntity<HallResponse> response = hallController.getById(hallResponse.getId());
 
+        assertNotNull(response);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(hall);
+        assertThat(response.getBody()).isSameAs(hallResponse);
 
-        verify(hallService).getById(hall.getId());
-    }
-
-    @Test
-    void getById_shouldReturnStatusNotFound_whenHallDoesNotExist() {
-        Long incorrectId = 99L;
-
-        when(hallService.getById(incorrectId)).thenReturn(Optional.empty());
-
-        ResponseEntity<Hall> response = hallController.getById(incorrectId);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        verify(hallService).getById(incorrectId);
+        verify(hallService).getById(hallResponse.getId());
     }
 
     @Test
@@ -205,6 +201,105 @@ public class HallControllerTest {
         assertThrows(HallNotFoundException.class, () -> hallController.removeHall(incorrectId));
 
         verify(hallService).removeHall(incorrectId);
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnOkAndAllHalls_whenIsActiveIsNull() {
+        Hall activeHall = new Hall();
+        activeHall.setId(1L);
+        activeHall.setName("Hall A");
+        activeHall.setActive(true);
+
+        Hall inactiveHall = new Hall();
+        inactiveHall.setId(2L);
+        inactiveHall.setName("Hall B");
+        inactiveHall.setActive(false);
+
+        List<HallResponse> expectedHalls = List.of(
+                HallResponse.fromEntity(activeHall),
+                HallResponse.fromEntity(inactiveHall)
+        );
+
+        when(hallService.filterHallByActive(null)).thenReturn(expectedHalls);
+
+        ResponseEntity<List<HallResponse>> response = hallController.filterHallByActive(null);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedHalls);
+        assertEquals(2, response.getBody().size());
+        assertEquals(1L, response.getBody().get(0).getId());
+        assertEquals(2L, response.getBody().get(1).getId());
+
+        verify(hallService).filterHallByActive(null);
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnOkAndActiveHalls_whenIsActiveIsTrue() {
+        Hall activeHall = new Hall();
+        activeHall.setId(1L);
+        activeHall.setName("Hall A");
+        activeHall.setActive(true);
+
+        List<HallResponse> expectedHalls = List.of(
+                HallResponse.fromEntity(activeHall)
+        );
+
+        when(hallService.filterHallByActive(true)).thenReturn(expectedHalls);
+
+        ResponseEntity<List<HallResponse>> response = hallController.filterHallByActive(true);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedHalls);
+        assertEquals(1, response.getBody().size());
+        assertEquals(activeHall.getName(), response.getBody().get(0).getName());
+
+        verify(hallService).filterHallByActive(true);
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnOkAndInactiveHalls_whenIsActiveIsFalse() {
+        Hall inactiveHall = new Hall();
+        inactiveHall.setId(2L);
+        inactiveHall.setName("Hall B");
+        inactiveHall.setActive(false);
+
+        List<HallResponse> expectedHalls = List.of(
+                HallResponse.fromEntity(inactiveHall)
+        );
+
+        when(hallService.filterHallByActive(false)).thenReturn(expectedHalls);
+
+        ResponseEntity<List<HallResponse>> response = hallController.filterHallByActive(false);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedHalls);
+        assertEquals(1, response.getBody().size());
+        assertEquals(inactiveHall.getName(), response.getBody().get(0).getName());
+
+        verify(hallService).filterHallByActive(false);
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnOkAndEmptyList_whenNoHallsMatch() {
+        List<HallResponse> expectedHalls = List.of();
+
+        when(hallService.filterHallByActive(false)).thenReturn(expectedHalls);
+
+        ResponseEntity<List<HallResponse>> response = hallController.filterHallByActive(false);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedHalls);
+        assertTrue(response.getBody().isEmpty());
+
+        verify(hallService).filterHallByActive(false);
     }
 
     private Hall createHall() {

@@ -39,8 +39,8 @@ public class MovieController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Movie> getById(@PathVariable Long id) {
-        return movieService.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<MovieResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(movieService.getById(id));
     }
 
     @PostMapping

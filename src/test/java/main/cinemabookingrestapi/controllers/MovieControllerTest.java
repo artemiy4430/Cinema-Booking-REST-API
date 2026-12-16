@@ -99,27 +99,27 @@ public class MovieControllerTest {
     @Test
     void getById_shouldReturnOk_whenMovieExists() {
         Movie movie = createMovie();
+        MovieResponse movieResponse = MovieResponse.fromEntity(movie);
 
-        when(movieService.getById(movie.getId())).thenReturn(Optional.of(movie));
+        when(movieService.getById(movie.getId())).thenReturn(movieResponse);
 
-        ResponseEntity<Movie> response = movieController.getById(movie.getId());
+        ResponseEntity<MovieResponse> response = movieController.getById(movie.getId());
 
+        assertNotNull(response);
         assertNotNull(response.getBody());
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(movie);
+        assertThat(response.getBody()).isSameAs(movieResponse);
 
         verify(movieService).getById(movie.getId());
     }
 
     @Test
-    void getById_shouldReturnStatusNotFound_whenMovieDoesNotExist() {
+    void getById_shouldThrowMovieNotFoundException_whenMovieDoesNotExist() {
         Long incorrectId = 99L;
 
-        when(movieService.getById(incorrectId)).thenReturn(Optional.empty());
+        when(movieService.getById(incorrectId)).thenThrow(new MovieNotFoundException(incorrectId));
 
-        ResponseEntity<Movie> response = movieController.getById(incorrectId);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThrows(MovieNotFoundException.class, () -> movieController.getById(incorrectId));
 
         verify(movieService).getById(incorrectId);
     }

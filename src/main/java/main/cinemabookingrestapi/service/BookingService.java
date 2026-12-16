@@ -45,34 +45,31 @@ public class BookingService {
         this.cinemaLock = cinemaLock;
     }
 
-    public List<Booking> getAll() {
-        return bookingRepository.getAll();
+    public List<BookingResponse> getAll() {
+        return bookingRepository.getAll().stream().map(BookingResponse::fromEntity).toList();
     }
 
-    public Optional<Booking> getById(Long id) {
+    public BookingResponse getById(Long id) {
         if (id == null || id < 1) {
             throw new IllegalArgumentException();
         }
-        Booking booking = bookingRepository.getById(id)
-                .orElseThrow(() -> new BookingNotFoundException(id));
 
-        return Optional.of(booking);
+        Booking booking = bookingRepository.getById(id).orElseThrow(() -> new BookingNotFoundException(id));
+        return BookingResponse.fromEntity(booking);
     }
 
-    public List<Booking> getByCustomerId(Long customerId) {
+    public List<BookingResponse> getByCustomerId(Long customerId) {
         if (customerId == null || customerId < 1) {
             throw new IllegalArgumentException();
         }
-
-        return bookingRepository.getByCustomerID(customerId);
+        return bookingRepository.getByCustomerID(customerId).stream().map(BookingResponse::fromEntity).toList();
     }
 
-    public List<Booking> getByScreeningId(Long screeningId) {
+    public List<BookingResponse> getByScreeningId(Long screeningId) {
         if (screeningId == null || screeningId < 1) {
             throw new IllegalArgumentException();
         }
-
-        return bookingRepository.getByScreeningId(screeningId);
+        return bookingRepository.getByScreeningId(screeningId).stream().map(BookingResponse::fromEntity).toList();
     }
 
     public CreateBookingResponse addBooking(CreateBookingRequest request) {
@@ -168,7 +165,7 @@ public class BookingService {
         List<Booking> bookings = bookingRepository.getAll();
 
         if (request.getCustomerId().isPresent() || request.getScreeningId().isPresent() || request.getStatus().isPresent()) {
-            bookings  = bookings.stream()
+            bookings = bookings.stream()
                     .filter(b -> request.getCustomerId().isEmpty()
                             || request.getCustomerId().get().equals(b.getCustomerId()))
                     .filter(b -> request.getScreeningId().isEmpty()

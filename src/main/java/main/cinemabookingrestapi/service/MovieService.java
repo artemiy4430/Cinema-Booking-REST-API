@@ -15,6 +15,7 @@ import main.cinemabookingrestapi.repository.ScreeningRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -30,14 +31,15 @@ public class MovieService {
         this.cinemaLock = cinemaLock;
     }
 
-    public List<Movie> getAll() {
-        return movieRepository.getAll();
+    public List<MovieResponse> getAll() {
+        return movieRepository.getAll().stream().map(MovieResponse::fromEntity).toList();
     }
 
-    public Optional<Movie> getById(Long id) {
+    public MovieResponse getById(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
+        Movie movie = movieRepository.getById(id).orElseThrow(() -> new MovieNotFoundException(id));
 
-        return movieRepository.getById(id);
+        return MovieResponse.fromEntity(movie);
     }
 
     public synchronized MovieResponse addMovie(CreateMovieRequest request) {
@@ -110,13 +112,20 @@ public class MovieService {
 
     public List<MovieResponse> getFilteredMovies(MovieFilterRequest request) {
         if (request == null) throw new IllegalArgumentException();
-        List<Movie> movies = getAll();
+
+        List<Movie> movies = movieRepository.getAll();
+        String titleQuery = request.getTitle()
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(s -> s.toLowerCase(Locale.ROOT))
+                .orElse(null);
 
         if (request.getGenre().isPresent()
                 || request.getActive().isPresent()
                 || request.getMaxPrice().isPresent()
                 || request.getMinPrice().isPresent()
                 || request.getTitle().isPresent()) {
+
             movies = movies.stream().filter(m -> request.getGenre().isEmpty()
                             || Objects.equals(m.getGenre(), request.getGenre().get()))
                     .filter(m -> request.getActive().isEmpty() ||
@@ -125,8 +134,8 @@ public class MovieService {
                             m.getBasePrice().compareTo(request.getMinPrice().get()) >= 0)
                     .filter(m -> request.getMaxPrice().isEmpty() ||
                             m.getBasePrice().compareTo(request.getMaxPrice().get()) <= 0)
-                    .filter(m -> request.getTitle().isEmpty() ||
-                            Objects.equals(m.getTitle(), request.getTitle().get())).toList();
+                    .filter(m -> request.getTitle().isEmpty() || titleQuery == null ||
+                            m.getTitle().toLowerCase(Locale.ROOT).contains(titleQuery)).toList();
         }
 
         return movies.stream().map(MovieResponse::fromEntity).toList();

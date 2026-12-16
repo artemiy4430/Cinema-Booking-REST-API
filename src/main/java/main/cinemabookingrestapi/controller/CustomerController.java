@@ -22,18 +22,18 @@ public class CustomerController {
     }
 
     @GetMapping
-    public List<Customer> getAll() {
-        return customerService.getAll();
+    public ResponseEntity<List<CustomerResponse>> getAll() {
+        return ResponseEntity.ok(customerService.getAll());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Customer> getById(@PathVariable Long id) {
-        return customerService.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<CustomerResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(customerService.getById(id));
     }
 
     @GetMapping("/by-email/{email}")
-    public ResponseEntity<Customer> getById(@PathVariable String email) {
-        return customerService.getByEmail(email).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<CustomerResponse> getById(@PathVariable String email) {
+        return ResponseEntity.ok(customerService.getByEmail(email));
     }
 
     @PostMapping

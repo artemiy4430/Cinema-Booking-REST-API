@@ -25,26 +25,26 @@ public class BookingController {
     @GetMapping
     public ResponseEntity<List<BookingFilterResponse>> getBookings(@RequestParam(required = false) Long customerId,
                                                                    @RequestParam(required = false) Long screeningId,
-                                                                   @RequestParam(required = false)BookingStatus status) {
+                                                                   @RequestParam(required = false) BookingStatus status) {
         BookingFilterRequest request = new BookingFilterRequest(customerId, screeningId, status);
         List<BookingFilterResponse> bookings = bookingService.getFilteredBooking(request);
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(bookings);
+        return ResponseEntity.ok(bookings);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Booking> getById(@PathVariable Long id) {
-        return bookingService.getById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<BookingResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(bookingService.getById(id));
     }
 
     @GetMapping("/by-customer/{id}")
-    public List<Booking> getByCustomerId(@PathVariable Long id) {
-        return bookingService.getByCustomerId(id);
+    public ResponseEntity<List<BookingResponse>> getByCustomerId(@PathVariable Long id) {
+        return ResponseEntity.ok(bookingService.getByCustomerId(id));
     }
 
     @GetMapping("/by-screening/{id}")
-    public List<Booking> getByScreeningId(@PathVariable Long id) {
-        return bookingService.getByScreeningId(id);
+    public ResponseEntity<List<BookingResponse>> getByScreeningId(@PathVariable Long id) {
+        return ResponseEntity.ok(bookingService.getByScreeningId(id));
     }
 
     @PostMapping

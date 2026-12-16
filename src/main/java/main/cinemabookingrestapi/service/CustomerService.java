@@ -24,25 +24,27 @@ public class CustomerService {
         this.cinemaLock = cinemaLock;
     }
 
-    public List<Customer> getAll() {
-        return customerRepository.getAll();
+    public List<CustomerResponse> getAll() {
+        return customerRepository.getAll().stream()
+                .map(CustomerResponse::fromEntity)
+                .toList();
     }
 
-    public Optional<Customer> getById(Long id) {
+    public CustomerResponse getById(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
         Customer customer = customerRepository.getById(id).orElseThrow(() -> new CustomerNotFoundException(id));
 
-        return Optional.of(customer);
+        return CustomerResponse.fromEntity(customer);
     }
 
-    public Optional<Customer> getByEmail(String email) {
+    public CustomerResponse getByEmail(String email) {
         if (email == null) throw new IllegalArgumentException();
 
         Customer customer = customerRepository.getByEmail(email)
                 .orElseThrow(() -> new CustomerNotFoundException(email));
 
-        return Optional.of(customer);
+        return CustomerResponse.fromEntity(customer);
     }
 
     public CustomerResponse addCustomer(CreateCustomerRequest request) {

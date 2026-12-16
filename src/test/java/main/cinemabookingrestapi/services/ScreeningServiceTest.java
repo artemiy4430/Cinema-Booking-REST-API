@@ -64,7 +64,7 @@ public class ScreeningServiceTest {
     void getAll_shouldReturnEmptyList() {
         when(screeningRepository.getAll()).thenReturn(Collections.emptyList());
 
-        List<Screening> screenings = screeningService.getAll();
+        List<ScreeningResponse> screenings = screeningService.getAll();
 
         assertNotNull(screenings);
         assertTrue(screenings.isEmpty());
@@ -73,32 +73,35 @@ public class ScreeningServiceTest {
     }
 
     @Test
-    void getAll_shouldReturnListOfScreenings() {
+    void getAll_shouldReturnListOfScreeningResponses() {
         List<Screening> screeningList = createList();
 
         when(screeningRepository.getAll()).thenReturn(screeningList);
 
-        List<Screening> screenings = screeningService.getAll();
+        List<ScreeningResponse> screenings = screeningService.getAll();
 
         assertNotNull(screenings);
         assertEquals(3, screenings.size());
         assertEquals(1L, screenings.get(0).getId());
-        assertFalse(screenings.get(2).isActive());
+        assertEquals(screeningList.get(0).getMovieId(), screenings.get(0).getMovieId());
+        assertEquals(screeningList.get(0).getHallId(), screenings.get(0).getHallId());
 
         verify(screeningRepository).getAll();
     }
 
     @Test
-    void getById_shouldReturnScreening() {
+    void getById_shouldReturnScreeningResponse() {
         Screening screening = createScreening();
 
         when(screeningRepository.getById(1L)).thenReturn(Optional.of(screening));
 
-        Optional<Screening> result = screeningService.getById(1L);
+        ScreeningResponse result = screeningService.getById(1L);
 
-        assertTrue(result.isPresent());
-        assertEquals(1L, result.get().getId());
-        assertEquals(screening.getMovieId(), result.get().getMovieId());
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals(screening.getMovieId(), result.getMovieId());
+        assertEquals(screening.getHallId(), result.getHallId());
+        assertEquals(screening.getStartAt(), result.getStartTime());
 
         verify(screeningRepository).getById(1L);
     }
@@ -466,6 +469,108 @@ public class ScreeningServiceTest {
         verify(screeningRepository).getById(screening.getId());
         verify(screeningRepository, never()).removeScreening(anyLong());
     }
+
+    @Test
+    void getAvailableSeats_shouldReturnFilteredSeats_whenActiveBookingsExist() {
+        Screening screening = createScreening();
+        Hall hall = createHall();
+        Booking booking = createListBookings().get(0);
+        booking.setStatus(BookingStatus.ACTIVE);
+        booking.setSeats(List.of("A1", "A2"));
+
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(hall));
+        when(bookingRepository.getByScreeningId(screening.getId())).thenReturn(List.of(booking));
+
+        int totalSeats = hall.getRows() * hall.getSeatsPerRow();
+        List<String> seats = screeningService.getAvailableSeats(screening.getId());
+
+        assertNotNull(seats);
+        assertEquals(totalSeats - 2, seats.size());
+        assertFalse(seats.contains("A1"));
+        assertFalse(seats.contains("A2"));
+
+        verify(screeningRepository).getById(screening.getId());
+        verify(hallRepository).getById(screening.getHallId());
+        verify(bookingRepository).getByScreeningId(screening.getId());
+    }
+
+    @Test
+    void getAvailableSeats_shouldThrowIllegalArgumentException_whenIdIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> screeningService.getAvailableSeats(null));
+        verifyNoInteractions(screeningRepository, hallRepository, bookingRepository);
+    }
+
+    @Test
+    void getAvailableSeats_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
+        assertThrows(IllegalArgumentException.class, () -> screeningService.getAvailableSeats(0L));
+        assertThrows(IllegalArgumentException.class, () -> screeningService.getAvailableSeats(-5L));
+        verifyNoInteractions(screeningRepository, hallRepository, bookingRepository);
+    }
+
+    @Test
+    void getAvailableSeats_shouldThrowScreeningNotFoundException_whenScreeningDoesNotExist() {
+        Long screeningId = 1L;
+        when(screeningRepository.getById(screeningId)).thenReturn(Optional.empty());
+
+        assertThrows(ScreeningNotFoundException.class, () -> screeningService.getAvailableSeats(screeningId));
+
+        verify(screeningRepository).getById(screeningId);
+        verifyNoInteractions(hallRepository, bookingRepository);
+    }
+
+    @Test
+    void getAvailableSeats_shouldThrowHallNotFoundException_whenHallDoesNotExist() {
+        Screening screening = createScreening();
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.empty());
+
+        assertThrows(HallNotFoundException.class, () -> screeningService.getAvailableSeats(screening.getId()));
+
+        verify(screeningRepository).getById(screening.getId());
+        verify(hallRepository).getById(screening.getHallId());
+        verifyNoInteractions(bookingRepository);
+    }
+
+    @Test
+    void getAvailableSeats_shouldReturnAllSeats_whenNoBookingsExist() {
+        Screening screening = createScreening();
+        Hall hall = createHall();
+
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(hall));
+        when(bookingRepository.getByScreeningId(screening.getId())).thenReturn(List.of());
+
+        List<String> seats = screeningService.getAvailableSeats(screening.getId());
+
+        assertEquals(hall.getRows() * hall.getSeatsPerRow(), seats.size());
+    }
+
+    @Test
+    void getAvailableSeats_shouldIgnoreCancelledBookings() {
+        Screening screening = createScreening();
+        Hall hall = createHall();
+
+        Booking activeBooking = createListBookings().get(0);
+        activeBooking.setStatus(BookingStatus.ACTIVE);
+        activeBooking.setSeats(List.of("A1"));
+
+        Booking cancelledBooking = createListBookings().get(0);
+        cancelledBooking.setStatus(BookingStatus.CANCELLED);
+        cancelledBooking.setSeats(List.of("A2"));
+
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(hall));
+        when(bookingRepository.getByScreeningId(screening.getId()))
+                .thenReturn(List.of(activeBooking, cancelledBooking));
+
+        List<String> seats = screeningService.getAvailableSeats(screening.getId());
+
+        assertEquals(hall.getRows() * hall.getSeatsPerRow() - 1, seats.size());
+        assertFalse(seats.contains("A1"));
+        assertTrue(seats.contains("A2"));
+    }
+
 
     private Screening createScreening() {
         return new Screening(

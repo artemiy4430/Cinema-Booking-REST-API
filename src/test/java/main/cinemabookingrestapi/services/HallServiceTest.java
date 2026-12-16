@@ -49,7 +49,7 @@ public class HallServiceTest {
     void getAll_shouldReturnEmptyList() {
         when(hallRepository.getAll()).thenReturn(Collections.emptyList());
 
-        List<Hall> halls = hallService.getAll();
+        List<HallResponse> halls = hallService.getAll();
 
         assertNotNull(halls);
         assertTrue(halls.isEmpty());
@@ -58,32 +58,34 @@ public class HallServiceTest {
     }
 
     @Test
-    void getAll_shouldReturnListOfHalls() {
+    void getAll_shouldReturnListOfHallResponses() {
         List<Hall> hallList = createList();
 
         when(hallRepository.getAll()).thenReturn(hallList);
 
-        List<Hall> halls = hallService.getAll();
+        List<HallResponse> halls = hallService.getAll();
 
         assertNotNull(halls);
-        assertFalse(halls.isEmpty());
+        assertEquals(hallList.size(), halls.size());
         assertEquals(1L, halls.get(0).getId());
-        assertFalse(halls.get(2).isActive());
+        assertEquals(hallList.get(0).getName(), halls.get(0).getName());
 
         verify(hallRepository).getAll();
     }
 
     @Test
-    void getById_shouldReturnHall() {
+    void getById_shouldReturnHallResponse() {
         Hall hall = createHall();
 
         when(hallRepository.getById(1L)).thenReturn(Optional.of(hall));
 
-        Optional<Hall> result = hallService.getById(1L);
+        HallResponse result = hallService.getById(1L);
 
-        assertTrue(result.isPresent());
-        assertEquals(1L, result.get().getId());
-        assertEquals("Red Hall", result.get().getName());
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals("Red Hall", result.getName());
+        assertEquals(hall.getRows(), result.getRows());
+        assertEquals(hall.getSeatsPerRow(), result.getSeatsPerRows());
 
         verify(hallRepository).getById(1L);
     }
@@ -96,7 +98,7 @@ public class HallServiceTest {
     }
 
     @Test
-    void getById_shouldThrowHallNotFoundException_whenIdIsNull() {
+    void getById_shouldThrowIllegalArgumentException_whenIdIsNull() {
         assertThrows(IllegalArgumentException.class, () -> hallService.getById(null));
 
         verifyNoInteractions(hallRepository);
@@ -108,26 +110,34 @@ public class HallServiceTest {
 
         assertThrows(HallNotFoundException.class, () -> hallService.getById(12L));
 
-        verify(hallRepository).getById(anyLong());
+        verify(hallRepository).getById(12L);
     }
 
     @Test
     void addHall_shouldReturnHallResponse() {
-        CreateHallRequest request = new CreateHallRequest("Green Hall", 10, 15);
-        Hall savedHall = new Hall(4L, "Green Hall", 10, 15, true);
+        CreateHallRequest request = new CreateHallRequest("IMAX Hall", 15, 25);
 
-        when(hallRepository.getByName("Green Hall")).thenReturn(Optional.empty());
-        when(hallRepository.addHall(any(Hall.class))).thenReturn(savedHall);
+        when(hallRepository.addHall(any(Hall.class))).thenAnswer(invocation -> {
+            Hall hall = invocation.getArgument(0);
+            hall.setId(1L);
+            return hall;
+        });
 
-        HallResponse response = hallService.addHall(request);
+        HallResponse result = hallService.addHall(request);
 
-        assertNotNull(response);
-        assertEquals("Green Hall", response.getName());
-        assertEquals(10, response.getRows());
-        assertEquals(15, response.getSeatsPerRows());
+        ArgumentCaptor<Hall> captor = ArgumentCaptor.forClass(Hall.class);
+        verify(hallRepository).addHall(captor.capture());
+        Hall savedHall = captor.getValue();
 
-        verify(hallRepository).getByName("Green Hall");
-        verify(hallRepository).addHall(any(Hall.class));
+        assertEquals("IMAX Hall", savedHall.getName());
+        assertEquals(15, savedHall.getRows());
+        assertEquals(25, savedHall.getSeatsPerRow());
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals("IMAX Hall", result.getName());
+        assertEquals(15, result.getRows());
+        assertEquals(25, result.getSeatsPerRows());
     }
 
     @Test
@@ -151,27 +161,59 @@ public class HallServiceTest {
 
     @Test
     void updateHall_shouldReturnUpdatedHallResponse() {
-        Hall existingHall = createHall();
-        existingHall.setId(12L);
-        UpdateHallRequest request = new UpdateHallRequest("Gold Hall", 10, 14);
-        Hall updatedHall = request.updateHall(existingHall);
-        List<Screening> screenings = createScreeningList();
+        Long hallId = 1L;
+        Hall existingHall = new Hall(hallId, "Old Hall", 10, 15, true);
+        UpdateHallRequest request = new UpdateHallRequest("New Hall", 12, 20);
 
-        when(hallRepository.getById(12L)).thenReturn(Optional.of(existingHall));
-        when(screeningRepository.getAll()).thenReturn(screenings);
-        when(hallRepository.getAll()).thenReturn(createList());
-        when(hallRepository.updateHall(eq(12L), any(Hall.class))).thenReturn(Optional.of(updatedHall));
+        when(hallRepository.getById(hallId)).thenReturn(Optional.of(existingHall));
+        when(hallRepository.updateHall(anyLong(), any(Hall.class)))
+                .thenAnswer(invocation -> Optional.of(invocation.getArgument(1)));
 
-        HallResponse response = hallService.updateHall(12L, request);
+        HallResponse result = hallService.updateHall(hallId, request);
 
-        assertNotNull(response);
-        assertEquals("Gold Hall", response.getName());
-        assertEquals(10, response.getRows());
-        assertEquals(14, response.getSeatsPerRows());
+        ArgumentCaptor<Hall> captor = ArgumentCaptor.forClass(Hall.class);
+        verify(hallRepository).updateHall(eq(hallId), captor.capture());
+        Hall updatedEntity = captor.getValue();
 
-        verify(hallRepository).getById(12L);
-        verify(hallRepository).getAll();
-        verify(hallRepository).updateHall(eq(12L), any(Hall.class));
+        assertEquals("New Hall", updatedEntity.getName());
+        assertEquals(12, updatedEntity.getRows());
+        assertEquals(20, updatedEntity.getSeatsPerRow());
+        assertTrue(updatedEntity.isActive());
+
+        assertNotNull(result);
+        assertEquals(hallId, result.getId());
+        assertEquals("New Hall", result.getName());
+        assertEquals(12, result.getRows());
+        assertEquals(20, result.getSeatsPerRows());
+    }
+
+    @Test
+    void updateHall_shouldUpdateSuccessfully_whenNameIsNotChanged() {
+        Long hallId = 1L;
+        Hall existingHall = new Hall(hallId, "Red Hall", 10, 15, true);
+        UpdateHallRequest request = new UpdateHallRequest("Red Hall", 14, 18);
+
+        when(hallRepository.getById(hallId)).thenReturn(Optional.of(existingHall));
+        when(hallRepository.updateHall(anyLong(), any(Hall.class)))
+                .thenAnswer(invocation -> Optional.of(invocation.getArgument(1)));
+
+        HallResponse result = hallService.updateHall(hallId, request);
+
+        ArgumentCaptor<Hall> captor = ArgumentCaptor.forClass(Hall.class);
+        verify(hallRepository).updateHall(eq(hallId), captor.capture());
+        Hall passedHall = captor.getValue();
+
+        assertEquals(hallId, passedHall.getId());
+        assertEquals("Red Hall", passedHall.getName());
+        assertEquals(14, passedHall.getRows());
+        assertEquals(18, passedHall.getSeatsPerRow());
+        assertTrue(passedHall.isActive());
+
+        assertNotNull(result);
+        assertEquals(hallId, result.getId());
+        assertEquals("Red Hall", result.getName());
+        assertEquals(14, result.getRows());
+        assertEquals(18, result.getSeatsPerRows());
     }
 
     @Test
@@ -239,29 +281,6 @@ public class HallServiceTest {
     }
 
     @Test
-    void updateHall_shouldUpdateSuccessfully_whenNameIsNotChanged() {
-        Hall existingHall = new Hall(1L, "Red Hall", 8, 12, true);
-        Hall anotherHall = new Hall(2L, "Blue Hall", 10, 10, true);
-        UpdateHallRequest request = new UpdateHallRequest("Red Hall", 12, 15);
-        Hall updatedHall = new Hall(1L, "Red Hall", 12, 15, true);
-
-        when(hallRepository.getById(1L)).thenReturn(Optional.of(existingHall));
-        when(hallRepository.getAll()).thenReturn(List.of(existingHall, anotherHall));
-        when(hallRepository.updateHall(eq(1L), any(Hall.class))).thenReturn(Optional.of(updatedHall));
-
-        HallResponse response = hallService.updateHall(1L, request);
-
-        assertNotNull(response);
-        assertEquals("Red Hall", response.getName());
-        assertEquals(12, response.getRows());
-        assertEquals(15, response.getSeatsPerRows());
-
-        verify(hallRepository).getById(1L);
-        verify(hallRepository).getAll();
-        verify(hallRepository).updateHall(eq(1L), any(Hall.class));
-    }
-
-    @Test
     void removeHall_shouldDeactivateHall() {
         Hall hall = createHall();
 
@@ -298,6 +317,69 @@ public class HallServiceTest {
 
         verify(hallRepository).getById(99L);
         verify(hallRepository, never()).updateHall(anyLong(), any(Hall.class));
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnAllHalls_whenIsActiveIsNull() {
+        Hall activeHall = new Hall(1L, "Hall A", 10, 15, true);
+        Hall inactiveHall = new Hall(2L, "Hall B", 8, 12, false);
+
+        when(hallRepository.getAll()).thenReturn(List.of(activeHall, inactiveHall));
+
+        List<HallResponse> result = hallService.filterHallByActive(null);
+
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals(1L, result.get(0).getId());
+        assertEquals(2L, result.get(1).getId());
+
+        verify(hallRepository).getAll();
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnOnlyActiveHalls_whenIsActiveIsTrue() {
+        Hall activeHall = new Hall(1L, "Hall A", 10, 15, true);
+        Hall inactiveHall = new Hall(2L, "Hall B", 8, 12, false);
+
+        when(hallRepository.getAll()).thenReturn(List.of(activeHall, inactiveHall));
+
+        List<HallResponse> result = hallService.filterHallByActive(true);
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals(1L, result.get(0).getId());
+        assertEquals(activeHall.getName(), result.get(0).getName());
+
+        verify(hallRepository).getAll();
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnOnlyInactiveHalls_whenIsActiveIsFalse() {
+        Hall activeHall = new Hall(1L, "Hall A", 10, 15, true);
+        Hall inactiveHall = new Hall(2L, "Hall B", 8, 12, false);
+
+        when(hallRepository.getAll()).thenReturn(List.of(activeHall, inactiveHall));
+
+        List<HallResponse> result = hallService.filterHallByActive(false);
+
+        assertNotNull(result);
+        assertEquals(1, result.size());
+        assertEquals(2L, result.get(0).getId());
+        assertEquals(inactiveHall.getName(), result.get(0).getName());
+
+        verify(hallRepository).getAll();
+    }
+
+    @Test
+    void filterHallByActive_shouldReturnEmptyList_whenRepositoryIsEmpty() {
+        when(hallRepository.getAll()).thenReturn(List.of());
+
+        List<HallResponse> result = hallService.filterHallByActive(true);
+
+        assertNotNull(result);
+        assertTrue(result.isEmpty());
+
+        verify(hallRepository).getAll();
     }
 
     private Hall createHall() {

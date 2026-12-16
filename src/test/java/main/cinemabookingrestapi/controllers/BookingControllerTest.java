@@ -1,9 +1,7 @@
 package main.cinemabookingrestapi.controllers;
 
 import main.cinemabookingrestapi.controller.BookingController;
-import main.cinemabookingrestapi.dto.booking.CancelBookingResponse;
-import main.cinemabookingrestapi.dto.booking.CreateBookingRequest;
-import main.cinemabookingrestapi.dto.booking.CreateBookingResponse;
+import main.cinemabookingrestapi.dto.booking.*;
 import main.cinemabookingrestapi.entity.*;
 import main.cinemabookingrestapi.exception.alreadyCancelled.BookingAlreadyCancelledException;
 import main.cinemabookingrestapi.exception.inactive.InactiveCustomerException;
@@ -52,51 +50,106 @@ public class BookingControllerTest {
     private BookingController bookingController;
 
     @Test
-    void getAll_ShouldReturnAllBookings() {
-        when(bookingService.getAll()).thenReturn(createListBookings());
+    void getBookings_shouldReturnOkAndFilteredBookings_whenAllFiltersAreProvided() {
+        Long customerId = 10L;
+        Long screeningId = 20L;
+        BookingStatus status = BookingStatus.ACTIVE;
 
-        List<Booking> result = bookingController.getAll();
+        BookingFilterRequest expectedRequest = new BookingFilterRequest(customerId, screeningId, status);
+        List<BookingFilterResponse> expectedBookings = List.of(
+                new BookingFilterResponse(1L, customerId, screeningId, status)
+        );
 
-        assertNotNull(result);
-        assertEquals(2, result.size());
-        assertEquals(1, result.get(0).getId());
+        when(bookingService.getFilteredBooking(expectedRequest)).thenReturn(expectedBookings);
+
+        ResponseEntity<List<BookingFilterResponse>> response =
+                bookingController.getBookings(customerId, screeningId, status);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedBookings);
+        assertEquals(1, response.getBody().size());
+        assertEquals(1L, response.getBody().get(0).getId());
+
+        verify(bookingService).getFilteredBooking(expectedRequest);
     }
 
     @Test
-    void getAll_shouldReturnEmptyList_whenServiceReturnsEmptyList() {
-        when(bookingService.getAll()).thenReturn(Collections.emptyList());
+    void getBookings_shouldReturnOkAndAllBookings_whenNoFiltersAreProvided() {
+        BookingFilterRequest expectedRequest = new BookingFilterRequest(null, null, null);
+        List<BookingFilterResponse> expectedBookings = List.of(
+                new BookingFilterResponse(1L, 10L, 20L, BookingStatus.ACTIVE),
+                new BookingFilterResponse(2L, 11L, 21L, BookingStatus.CANCELLED)
+        );
 
-        List<Booking> result = bookingController.getAll();
+        when(bookingService.getFilteredBooking(expectedRequest)).thenReturn(expectedBookings);
 
-        assertNotNull(result);
-        assertEquals(0, result.size());
+        ResponseEntity<List<BookingFilterResponse>> response =
+                bookingController.getBookings(null, null, null);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedBookings);
+        assertEquals(2, response.getBody().size());
+
+        verify(bookingService).getFilteredBooking(expectedRequest);
+    }
+
+    @Test
+    void getBookings_shouldReturnOkAndFilteredBookings_whenPartialFiltersAreProvided() {
+        BookingStatus status = BookingStatus.ACTIVE;
+        BookingFilterRequest expectedRequest = new BookingFilterRequest(null, null, status);
+        List<BookingFilterResponse> expectedBookings = List.of(
+                new BookingFilterResponse(1L, 10L, 20L, status)
+        );
+
+        when(bookingService.getFilteredBooking(expectedRequest)).thenReturn(expectedBookings);
+
+        ResponseEntity<List<BookingFilterResponse>> response =
+                bookingController.getBookings(null, null, status);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedBookings);
+
+        verify(bookingService).getFilteredBooking(expectedRequest);
+    }
+
+    @Test
+    void getBookings_shouldReturnOkAndEmptyList_whenNoBookingsMatch() {
+        BookingFilterRequest expectedRequest = new BookingFilterRequest(99L, null, null);
+        List<BookingFilterResponse> expectedBookings = List.of();
+
+        when(bookingService.getFilteredBooking(expectedRequest)).thenReturn(expectedBookings);
+
+        ResponseEntity<List<BookingFilterResponse>> response =
+                bookingController.getBookings(99L, null, null);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertTrue(response.getBody().isEmpty());
+
+        verify(bookingService).getFilteredBooking(expectedRequest);
     }
 
     @Test
     void getById_shouldReturnOk_whenBookingExists() {
-        Booking booking = createBooking();
+        BookingResponse bookingResponse = BookingResponse.fromEntity(createBooking());
 
-        when(bookingService.getById(booking.getId())).thenReturn(Optional.of(booking));
+        when(bookingService.getById(bookingResponse.getId())).thenReturn(bookingResponse);
 
-        ResponseEntity<Booking> response = bookingController.getById(booking.getId());
+        ResponseEntity<BookingResponse> response = bookingController.getById(bookingResponse.getId());
 
+        assertNotNull(response);
+        assertNotNull(response.getBody());
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(booking);
+        assertThat(response.getBody()).isSameAs(bookingResponse);
 
-        verify(bookingService).getById(booking.getId());
-    }
-
-    @Test
-    void getById_shouldReturnStatusNotFound_whenBookingDoesNotExist() {
-        Long incorrectId = 12L;
-
-        when(bookingService.getById(incorrectId)).thenReturn(Optional.empty());
-
-        ResponseEntity<Booking> response = bookingController.getById(incorrectId);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        verify(bookingService).getById(incorrectId);
+        verify(bookingService).getById(bookingResponse.getId());
     }
 
     @Test
@@ -122,51 +175,60 @@ public class BookingControllerTest {
     }
 
     @Test
-    void getByCustomerId_shouldReturnListOdBookings() {
+    void getByCustomerId_shouldReturnOkAndListOfBookings() {
         Booking booking = createBooking();
+        Long customerId = booking.getCustomerId();
 
-        when(bookingService.getByCustomerId(booking.getCustomerId())).thenReturn(List.of(
-                new Booking(
-                1L,
-                1L,
-                1L,
-                List.of("A1", "A2", "A3"),
-                BigDecimal.valueOf(120.00),
-                LocalDateTime.of(2026, 11, 15, 10, 0),
-                null,
-                BookingStatus.ACTIVE
-        ),
-                new Booking(
-                        2L,
+        List<BookingResponse> expectedBookings = List.of(
+                BookingResponse.fromEntity(new Booking(
                         1L,
+                        customerId,
+                        1L,
+                        List.of("A1", "A2", "A3"),
+                        BigDecimal.valueOf(120.00),
+                        LocalDateTime.of(2026, 11, 15, 10, 0),
+                        null,
+                        BookingStatus.ACTIVE
+                )),
+                BookingResponse.fromEntity(new Booking(
+                        2L,
+                        customerId,
                         1L,
                         List.of("B1", "B2"),
                         BigDecimal.valueOf(80.00),
                         LocalDateTime.of(2026, 11, 15, 11, 30),
                         null,
                         BookingStatus.ACTIVE
-                )));
+                ))
+        );
 
-        List<Booking> bookings = bookingController.getByCustomerId(booking.getCustomerId());
+        when(bookingService.getByCustomerId(customerId)).thenReturn(expectedBookings);
 
-        assertNotNull(bookings);
-        assertFalse(bookings.isEmpty());
-        assertEquals(2, bookings.size());
+        ResponseEntity<List<BookingResponse>> response = bookingController.getByCustomerId(customerId);
 
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedBookings);
+        assertEquals(2, response.getBody().size());
 
-        verify(bookingService).getByCustomerId(booking.getId());
+        verify(bookingService).getByCustomerId(customerId);
     }
 
-
     @Test
-    void getByCustomerId_shouldThrowBookingNotFoundException_whenBookingDoesNotExist() {
-        Long incorrectId = 12L;
+    void getByCustomerId_shouldReturnOkAndEmptyList_whenNoBookingsExist() {
+        Long customerId = 1L;
 
-        when(bookingService.getByCustomerId(incorrectId)).thenThrow(new BookingNotFoundException(incorrectId));
+        when(bookingService.getByCustomerId(customerId)).thenReturn(List.of());
 
-        assertThrows(BookingNotFoundException.class, () -> bookingController.getByCustomerId(incorrectId));
+        ResponseEntity<List<BookingResponse>> response = bookingController.getByCustomerId(customerId);
 
-        verify(bookingService).getByCustomerId(incorrectId);
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertTrue(response.getBody().isEmpty());
+
+        verify(bookingService).getByCustomerId(customerId);
     }
 
     @Test
@@ -181,50 +243,60 @@ public class BookingControllerTest {
     }
 
     @Test
-    void getByScreeningId_shouldReturnListOfBookings() {
+    void getByScreeningId_shouldReturnOkAndListOfBookings() {
         Booking booking = createBooking();
+        Long screeningId = booking.getScreeningId();
 
-        when(bookingService.getByScreeningId(booking.getScreeningId())).thenReturn(List.of(
-                new Booking(
+        List<BookingResponse> expectedBookings = List.of(
+                BookingResponse.fromEntity(new Booking(
                         1L,
                         1L,
-                        1L,
+                        screeningId,
                         List.of("A1", "A2", "A3"),
                         BigDecimal.valueOf(120.00),
                         LocalDateTime.of(2026, 11, 15, 10, 0),
                         null,
                         BookingStatus.ACTIVE
-                ),
-                new Booking(
+                )),
+                BookingResponse.fromEntity(new Booking(
                         2L,
                         2L,
-                        1L,
+                        screeningId,
                         List.of("B1", "B2"),
                         BigDecimal.valueOf(80.00),
                         LocalDateTime.of(2026, 11, 15, 11, 30),
                         null,
                         BookingStatus.ACTIVE
-                )));
+                ))
+        );
 
-        List<Booking> bookings = bookingController.getByScreeningId(booking.getScreeningId());
+        when(bookingService.getByScreeningId(screeningId)).thenReturn(expectedBookings);
 
-        assertNotNull(bookings);
-        assertFalse(bookings.isEmpty());
-        assertEquals(2, bookings.size());
+        ResponseEntity<List<BookingResponse>> response = bookingController.getByScreeningId(screeningId);
 
-        verify(bookingService).getByScreeningId(booking.getId());
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedBookings);
+        assertEquals(2, response.getBody().size());
+
+        verify(bookingService).getByScreeningId(screeningId);
     }
 
-
     @Test
-    void getByScreeningId_shouldThrowBookingNotFoundException_whenBookingDoesNotExist() {
-        Long incorrectId = 12L;
+    void getByScreeningId_shouldReturnOkAndEmptyList_whenNoBookingsExist() {
+        Long screeningId = 1L;
 
-        when(bookingService.getByScreeningId(incorrectId)).thenThrow(new BookingNotFoundException(incorrectId));
+        when(bookingService.getByScreeningId(screeningId)).thenReturn(List.of());
 
-        assertThrows(BookingNotFoundException.class, () -> bookingController.getByScreeningId(incorrectId));
+        ResponseEntity<List<BookingResponse>> response = bookingController.getByScreeningId(screeningId);
 
-        verify(bookingService).getByScreeningId(incorrectId);
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertTrue(response.getBody().isEmpty());
+
+        verify(bookingService).getByScreeningId(screeningId);
     }
 
     @Test

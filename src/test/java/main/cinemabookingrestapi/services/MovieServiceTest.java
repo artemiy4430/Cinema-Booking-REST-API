@@ -49,7 +49,7 @@ public class MovieServiceTest {
     void getAll_shouldReturnEmptyList() {
         when(movieRepository.getAll()).thenReturn(Collections.emptyList());
 
-        List<Movie> movies = movieService.getAll();
+        List<MovieResponse> movies = movieService.getAll();
 
         assertNotNull(movies);
         assertTrue(movies.isEmpty());
@@ -58,32 +58,36 @@ public class MovieServiceTest {
     }
 
     @Test
-    void getAll_shouldReturnListOfMovies() {
+    void getAll_shouldReturnListOfMovieResponses() {
         List<Movie> movieList = createList();
 
         when(movieRepository.getAll()).thenReturn(movieList);
 
-        List<Movie> movies = movieService.getAll();
+        List<MovieResponse> movies = movieService.getAll();
 
         assertNotNull(movies);
         assertFalse(movies.isEmpty());
         assertEquals(3, movies.size());
         assertEquals("Avatar", movies.get(0).getTitle());
+        assertEquals(movieList.get(0).getGenre(), movies.get(0).getGenre());
+        assertEquals(movieList.get(0).getBasePrice(), movies.get(0).getBasePrice());
 
         verify(movieRepository).getAll();
     }
 
     @Test
-    void getById_shouldReturnMovie() {
+    void getById_shouldReturnMovieResponse() {
         Movie movie = createMovie();
 
         when(movieRepository.getById(1L)).thenReturn(Optional.of(movie));
 
-        Optional<Movie> result = movieService.getById(1L);
+        MovieResponse result = movieService.getById(1L);
 
-        assertTrue(result.isPresent());
-        assertEquals(1L, result.get().getId());
-        assertEquals("Avatar", result.get().getTitle());
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals("Avatar", result.getTitle());
+        assertEquals(movie.getGenre(), result.getGenre());
+        assertEquals(movie.getBasePrice(), result.getBasePrice());
 
         verify(movieRepository).getById(1L);
     }
@@ -103,12 +107,10 @@ public class MovieServiceTest {
     }
 
     @Test
-    void getById_shouldReturnEmptyOptional_whenMovieNotFound() {
+    void getById_shouldThrowMovieNotFoundException_whenMovieNotFound() {
         when(movieRepository.getById(99L)).thenReturn(Optional.empty());
 
-        Optional<Movie> result = movieService.getById(99L);
-
-        assertTrue(result.isEmpty());
+        assertThrows(MovieNotFoundException.class, () -> movieService.getById(99L));
 
         verify(movieRepository).getById(99L);
     }
@@ -177,21 +179,48 @@ public class MovieServiceTest {
 
     @Test
     void updateMovie_shouldReturnUpdatedMovieResponse() {
-        Movie existingMovie = createMovie();
-        UpdateMovieRequest request = new UpdateMovieRequest("Avatar 2", "Sci-Fi", 192, 12, BigDecimal.valueOf(350));
-        Movie updatedMovie = request.updateMovie(existingMovie);
+        Long movieId = 1L;
+        Movie existingMovie = new Movie(
+                movieId,
+                "Old Title",
+                "Action",
+                120,
+                12,
+                BigDecimal.valueOf(25.00),
+                true
+        );
+        UpdateMovieRequest request = new UpdateMovieRequest(
+                "New Title",
+                "Drama",
+                145,
+                16,
+                BigDecimal.valueOf(35.00)
+        );
 
-        when(movieRepository.getById(1L)).thenReturn(Optional.of(existingMovie));
-        when(movieRepository.updateMovie(eq(1L), any(Movie.class))).thenReturn(Optional.of(updatedMovie));
+        when(movieRepository.getById(movieId)).thenReturn(Optional.of(existingMovie));
+        when(movieRepository.updateMovie(anyLong(), any(Movie.class)))
+                .thenAnswer(invocation -> Optional.of(invocation.getArgument(1)));
 
-        MovieResponse response = movieService.updateMovie(1L, request);
+        MovieResponse result = movieService.updateMovie(movieId, request);
 
-        assertNotNull(response);
-        assertEquals("Avatar 2", response.getTitle());
-        assertEquals(BigDecimal.valueOf(350), response.getBasePrice());
+        ArgumentCaptor<Movie> captor = ArgumentCaptor.forClass(Movie.class);
+        verify(movieRepository).updateMovie(eq(movieId), captor.capture());
+        Movie updatedEntity = captor.getValue();
 
-        verify(movieRepository).getById(1L);
-        verify(movieRepository).updateMovie(eq(1L), any(Movie.class));
+        assertEquals("New Title", updatedEntity.getTitle());
+        assertEquals("Drama", updatedEntity.getGenre());
+        assertEquals(145, updatedEntity.getDurationMinutes());
+        assertEquals(16, updatedEntity.getAgeRating());
+        assertEquals(BigDecimal.valueOf(35.00), updatedEntity.getBasePrice());
+        assertTrue(updatedEntity.isActive());
+
+        assertNotNull(result);
+        assertEquals(movieId, result.getId());
+        assertEquals("New Title", result.getTitle());
+        assertEquals("Drama", result.getGenre());
+        assertEquals(145, result.getDurationMinutes());
+        assertEquals(16, result.getAgeRating());
+        assertEquals(BigDecimal.valueOf(35.00), result.getBasePrice());
     }
 
     @Test

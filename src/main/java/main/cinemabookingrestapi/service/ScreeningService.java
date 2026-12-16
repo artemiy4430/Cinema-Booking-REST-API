@@ -46,17 +46,17 @@ public class ScreeningService {
         this.clock = clock;
     }
 
-    public List<Screening> getAll() {
-        return screeningRepository.getAll();
+    public List<ScreeningResponse> getAll() {
+        return screeningRepository.getAll().stream().map(ScreeningResponse::fromEntity).toList();
     }
 
-    public Optional<Screening> getById(Long id) {
+    public ScreeningResponse getById(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
         Screening screening = screeningRepository
                 .getById(id).orElseThrow(() -> new ScreeningNotFoundException(id));
 
-        return Optional.of(screening);
+        return ScreeningResponse.fromEntity(screening);
     }
 
     public ScreeningResponse addScreening(CreateScreeningRequest request) {
@@ -101,16 +101,17 @@ public class ScreeningService {
 
     public List<ScreeningResponse> getFilteredScreenings(ScreeningFilterRequest request) {
         if (request == null) throw new IllegalArgumentException();
-        List<Screening> screenings = getAll();
+        List<Screening> screenings = screeningRepository.getAll();
 
         if (request.getHallId().isPresent() || request.getMovieId().isPresent()
                 || request.getIsActive().isPresent() || request.getStartAt().isPresent()) {
+
             screenings = screenings.stream().filter(s -> request.getMovieId().isEmpty()
                             || Objects.equals(s.getMovieId(), request.getMovieId().get()))
                     .filter(s -> request.getHallId().isEmpty()
                             || Objects.equals(s.getHallId(), request.getHallId().get()))
                     .filter(s -> request.getStartAt().isEmpty()
-                            || s.getStartAt().isEqual(request.getStartAt().get()))
+                            || s.getStartAt().toLocalDate().isEqual(request.getStartAt().get().toLocalDate()))
                     .filter(s -> request.getIsActive().isEmpty()
                             || s.isActive() == request.getIsActive().get()).toList();
         }
@@ -150,7 +151,7 @@ public class ScreeningService {
                 .toList();
     }
 
-    public List<String> generateSeats(Hall hall) {
+    private List<String> generateSeats(Hall hall) {
         List<String> seats = new ArrayList<>();
 
         for (int i = 1; i <= hall.getRows(); i++) {

@@ -28,22 +28,17 @@ public class HallService {
         this.cinemaLock = cinemaLock;
     }
 
-    public List<Hall> getAll() {
-        return hallRepository.getAll();
+    public List<HallResponse> getAll() {
+        return hallRepository.getAll().stream().map(HallResponse::fromEntity).toList();
     }
 
-    public Optional<Hall> getById(Long id) {
-        if (id == null || id < 1) {
-            throw new IllegalArgumentException();
-        }
+    public HallResponse getById(Long id) {
+        if (id == null || id < 1) throw new IllegalArgumentException();
 
-        Optional<Hall> hall = hallRepository.getById(id);
+        Hall hall = hallRepository.getById(id)
+                .orElseThrow(() -> new HallNotFoundException(id));
 
-        if (hall.isEmpty()) {
-            throw new HallNotFoundException(id);
-        }
-
-        return hall;
+        return HallResponse.fromEntity(hall);
     }
 
     public HallResponse addHall(CreateHallRequest createHallRequest) {
@@ -86,15 +81,23 @@ public class HallService {
         }
     }
 
+    public List<HallResponse> filterHallByActive(Boolean isActive) {
+        List<Hall> halls = hallRepository.getAll();
+
+        if (isActive != null) {
+          halls = halls.stream().filter(h -> h.isActive() == isActive).toList();
+        }
+
+        return halls.stream().map(HallResponse::fromEntity).toList();
+    }
+
     public void removeHall(Long id) {
         if (id == null || id < 1) throw new IllegalArgumentException();
 
         synchronized (cinemaLock) {
-
             Hall hall = hallRepository.getById(id).orElseThrow(() -> new HallNotFoundException(id));
 
             hall.setActive(false);
-
             hallRepository.updateHall(id, hall);
         }
     }

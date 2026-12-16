@@ -48,7 +48,7 @@ public class ScreeningControllerTest {
         when(screeningService.getFilteredScreenings(expectedFilter)).thenReturn(expectedResponses);
 
         ResponseEntity<List<ScreeningResponse>> response =
-                screeningController.getMovies(null, null, null, null);
+                screeningController.getScreenings(null, null, null, null);
 
         assertNotNull(response);
         assertNotNull(response.getBody());
@@ -70,7 +70,7 @@ public class ScreeningControllerTest {
         when(screeningService.getFilteredScreenings(expectedFilter)).thenReturn(expectedResponses);
 
         ResponseEntity<List<ScreeningResponse>> response =
-                screeningController.getMovies(1L, 1L, startAt, true);
+                screeningController.getScreenings(1L, 1L, startAt, true);
 
         assertNotNull(response);
         assertNotNull(response.getBody());
@@ -89,7 +89,7 @@ public class ScreeningControllerTest {
         when(screeningService.getFilteredScreenings(expectedFilter)).thenReturn(Collections.emptyList());
 
         ResponseEntity<List<ScreeningResponse>> response =
-                screeningController.getMovies(99L, null, null, null);
+                screeningController.getScreenings(99L, null, null, null);
 
         assertNotNull(response);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -101,29 +101,17 @@ public class ScreeningControllerTest {
 
     @Test
     void getById_shouldReturnOk_whenScreeningExists() {
-        Screening screening = createScreening();
+        ScreeningResponse screeningResponse = ScreeningResponse.fromEntity(createScreening());
 
-        when(screeningService.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(screeningService.getById(screeningResponse.getId())).thenReturn(screeningResponse);
 
-        ResponseEntity<Screening> response = screeningController.getById(screening.getId());
+        ResponseEntity<ScreeningResponse> response = screeningController.getById(screeningResponse.getId());
 
+        assertNotNull(response);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isSameAs(screening);
+        assertThat(response.getBody()).isSameAs(screeningResponse);
 
-        verify(screeningService).getById(screening.getId());
-    }
-
-    @Test
-    void getById_shouldReturnStatusNotFound_whenScreeningDoesNotExist() {
-        Long incorrectId = 99L;
-
-        when(screeningService.getById(incorrectId)).thenReturn(Optional.empty());
-
-        ResponseEntity<Screening> response = screeningController.getById(incorrectId);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        verify(screeningService).getById(incorrectId);
+        verify(screeningService).getById(screeningResponse.getId());
     }
 
     @Test
@@ -275,6 +263,67 @@ public class ScreeningControllerTest {
         assertThrows(ScreeningNotFoundException.class, () -> screeningController.removeScreening(incorrectId));
 
         verify(screeningService).removeScreening(incorrectId);
+    }
+
+    @Test
+    void getAvailableSeats_shouldReturnOkAndAvailableSeats_whenScreeningExists() {
+        Long screeningId = 1L;
+        List<String> expectedSeats = List.of("A1", "A2", "B1");
+
+        when(screeningService.getAvailableSeats(screeningId)).thenReturn(expectedSeats);
+
+        ResponseEntity<List<String>> response = screeningController.getAvailableSeats(screeningId);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isSameAs(expectedSeats);
+        assertEquals(3, response.getBody().size());
+
+        verify(screeningService).getAvailableSeats(screeningId);
+    }
+
+    @Test
+    void getAvailableSeats_shouldReturnOkAndEmptyList_whenAllSeatsAreBooked() {
+        Long screeningId = 1L;
+        List<String> expectedSeats = List.of();
+
+        when(screeningService.getAvailableSeats(screeningId)).thenReturn(expectedSeats);
+
+        ResponseEntity<List<String>> response = screeningController.getAvailableSeats(screeningId);
+
+        assertNotNull(response);
+        assertNotNull(response.getBody());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertTrue(response.getBody().isEmpty());
+
+        verify(screeningService).getAvailableSeats(screeningId);
+    }
+
+    @Test
+    void getAvailableSeats_shouldPropagateException_whenScreeningNotFound() {
+        Long screeningId = 99L;
+
+        when(screeningService.getAvailableSeats(screeningId))
+                .thenThrow(new ScreeningNotFoundException(screeningId));
+
+        assertThrows(ScreeningNotFoundException.class,
+                () -> screeningController.getAvailableSeats(screeningId));
+
+        verify(screeningService).getAvailableSeats(screeningId);
+    }
+
+    @Test
+    void getAvailableSeats_shouldPropagateException_whenIdIsInvalid() {
+        Long invalidId = -1L;
+
+        when(screeningService.getAvailableSeats(invalidId))
+                .thenThrow(new IllegalArgumentException());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> screeningController.getAvailableSeats(invalidId));
+
+        verify(screeningService).getAvailableSeats(invalidId);
     }
 
     private CreateScreeningRequest createScreeningRequest() {

@@ -1,6 +1,7 @@
 package main.cinemabookingrestapi.services;
 
 import main.cinemabookingrestapi.config.CinemaLock;
+import main.cinemabookingrestapi.dto.booking.BookingResponse;
 import main.cinemabookingrestapi.dto.booking.CancelBookingResponse;
 import main.cinemabookingrestapi.dto.booking.CreateBookingResponse;
 import main.cinemabookingrestapi.dto.booking.CreateBookingRequest;
@@ -65,15 +66,19 @@ public class BookingServiceTest {
     private BookingService bookingService;
 
     @Test
-    void getAll_shouldReturnListOfBookings() {
+    void getAll_shouldReturnListOfBookingResponses() {
         List<Booking> bookings = createListBookings();
         when(bookingRepository.getAll()).thenReturn(bookings);
 
-        List<Booking> newBookings = bookingService.getAll();
+        List<BookingResponse> result = bookingService.getAll();
 
-        assertNotNull(newBookings);
-        assertEquals(2, newBookings.size());
-        assertEquals(bookings, newBookings);
+        assertNotNull(result);
+        assertEquals(2, result.size());
+        assertEquals(bookings.get(0).getId(), result.get(0).getId());
+        assertEquals(bookings.get(0).getCustomerId(), result.get(0).getCustomerId());
+        assertEquals(bookings.get(0).getScreeningId(), result.get(0).getScreeningId());
+        assertEquals(bookings.get(0).getStatus(), result.get(0).getStatus());
+        assertEquals(bookings.get(1).getId(), result.get(1).getId());
 
         verify(bookingRepository).getAll();
     }
@@ -82,7 +87,7 @@ public class BookingServiceTest {
     void getAll_shouldReturnEmptyList() {
         when(bookingRepository.getAll()).thenReturn(Collections.emptyList());
 
-        List<Booking> bookings = bookingService.getAll();
+        List<BookingResponse> bookings = bookingService.getAll();
 
         assertNotNull(bookings);
         assertTrue(bookings.isEmpty());
@@ -91,16 +96,20 @@ public class BookingServiceTest {
     }
 
     @Test
-    void getById_shouldReturnOptionalOfBooking() {
+    void getById_shouldReturnBookingResponse_whenBookingExists() {
         Booking booking = createBooking();
 
         when(bookingRepository.getById(booking.getId())).thenReturn(Optional.of(booking));
 
-        Optional<Booking> bookingOptional = bookingService.getById(booking.getId());
+        BookingResponse response = bookingService.getById(booking.getId());
 
-        assertNotNull(bookingOptional);
-        assertTrue(bookingOptional.isPresent());
-        assertEquals(booking.getId(), bookingOptional.get().getId());
+        assertNotNull(response);
+        assertEquals(booking.getId(), response.getId());
+        assertEquals(booking.getCustomerId(), response.getCustomerId());
+        assertEquals(booking.getScreeningId(), response.getScreeningId());
+        assertEquals(booking.getSeats(), response.getSeats());
+        assertEquals(booking.getTotalPrice(), response.getTotalPrice());
+        assertEquals(booking.getStatus(), response.getStatus());
 
         verify(bookingRepository).getById(booking.getId());
     }
@@ -115,11 +124,11 @@ public class BookingServiceTest {
             bookingService.getById(incorrectId);
         });
 
-        verify(bookingRepository).getById(anyLong());
+        verify(bookingRepository).getById(incorrectId);
     }
 
     @Test
-    void getById_shouldThrowIllegalArgumentException_whenIsNull() {
+    void getById_shouldThrowIllegalArgumentException_whenIdIsNull() {
         assertThrows(IllegalArgumentException.class, () -> {
             bookingService.getById(null);
         });
@@ -128,7 +137,7 @@ public class BookingServiceTest {
     }
 
     @Test
-    void getById_shouldThrowIllegalArgumentException_whenIsLessThanOne() {
+    void getById_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
         assertThrows(IllegalArgumentException.class, () -> {
             bookingService.getById(0L);
         });
@@ -137,13 +146,14 @@ public class BookingServiceTest {
     }
 
     @Test
-    void getByCustomerId_shouldReturnListOfBookings() {
+    void getByCustomerId_shouldReturnListOfBookingResponses() {
         Booking booking = createBooking();
+        Long customerId = booking.getCustomerId();
 
-        when(bookingRepository.getByCustomerID(booking.getCustomerId())).thenReturn(List.of(
+        when(bookingRepository.getByCustomerID(customerId)).thenReturn(List.of(
                 new Booking(
                         1L,
-                        1L,
+                        customerId,
                         1L,
                         List.of("A1", "A2", "A3"),
                         BigDecimal.valueOf(120.00),
@@ -153,7 +163,7 @@ public class BookingServiceTest {
                 ),
                 new Booking(
                         2L,
-                        1L,
+                        customerId,
                         1L,
                         List.of("B1", "B2"),
                         BigDecimal.valueOf(80.00),
@@ -162,17 +172,33 @@ public class BookingServiceTest {
                         BookingStatus.ACTIVE
                 )));
 
-        List<Booking> bookings = bookingService.getByCustomerId(booking.getCustomerId());
+        List<BookingResponse> bookings = bookingService.getByCustomerId(customerId);
 
         assertNotNull(bookings);
         assertFalse(bookings.isEmpty());
         assertEquals(2, bookings.size());
+        assertEquals(1L, bookings.get(0).getId());
+        assertEquals(2L, bookings.get(1).getId());
+        assertEquals(customerId, bookings.get(0).getCustomerId());
 
-        verify(bookingRepository).getByCustomerID(booking.getCustomerId());
+        verify(bookingRepository).getByCustomerID(customerId);
     }
 
     @Test
-    void getCustomerById_shouldThrowIllegalArgumentException_whenIdIsNull() {
+    void getByCustomerId_shouldReturnEmptyList_whenNoBookingsFound() {
+        Long customerId = 1L;
+        when(bookingRepository.getByCustomerID(customerId)).thenReturn(Collections.emptyList());
+
+        List<BookingResponse> bookings = bookingService.getByCustomerId(customerId);
+
+        assertNotNull(bookings);
+        assertTrue(bookings.isEmpty());
+
+        verify(bookingRepository).getByCustomerID(customerId);
+    }
+
+    @Test
+    void getByCustomerId_shouldThrowIllegalArgumentException_whenIdIsNull() {
         assertThrows(IllegalArgumentException.class, () -> {
             bookingService.getByCustomerId(null);
         });
@@ -181,7 +207,7 @@ public class BookingServiceTest {
     }
 
     @Test
-    void getCustomerById_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
+    void getByCustomerId_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
         assertThrows(IllegalArgumentException.class, () -> {
             bookingService.getByCustomerId(0L);
         });
@@ -189,16 +215,16 @@ public class BookingServiceTest {
         verifyNoInteractions(bookingRepository);
     }
 
-
     @Test
-    void getScreeningById_shouldReturnListOfBookings() {
+    void getByScreeningId_shouldReturnListOfBookingResponses() {
         Booking booking = createBooking();
+        Long screeningId = booking.getScreeningId();
 
-        when(bookingRepository.getByScreeningId(booking.getScreeningId())).thenReturn(List.of(
+        when(bookingRepository.getByScreeningId(screeningId)).thenReturn(List.of(
                 new Booking(
                         1L,
                         1L,
-                        1L,
+                        screeningId,
                         List.of("A1", "A2", "A3"),
                         BigDecimal.valueOf(120.00),
                         LocalDateTime.of(2026, 11, 15, 10, 0),
@@ -208,7 +234,7 @@ public class BookingServiceTest {
                 new Booking(
                         2L,
                         2L,
-                        1L,
+                        screeningId,
                         List.of("B1", "B2"),
                         BigDecimal.valueOf(80.00),
                         LocalDateTime.of(2026, 11, 15, 11, 30),
@@ -216,13 +242,47 @@ public class BookingServiceTest {
                         BookingStatus.ACTIVE
                 )));
 
-        List<Booking> bookings = bookingService.getByScreeningId(booking.getScreeningId());
+        List<BookingResponse> bookings = bookingService.getByScreeningId(screeningId);
 
         assertNotNull(bookings);
         assertFalse(bookings.isEmpty());
         assertEquals(2, bookings.size());
+        assertEquals(1L, bookings.get(0).getId());
+        assertEquals(2L, bookings.get(1).getId());
+        assertEquals(screeningId, bookings.get(0).getScreeningId());
 
-        verify(bookingRepository).getByScreeningId(booking.getScreeningId());
+        verify(bookingRepository).getByScreeningId(screeningId);
+    }
+
+    @Test
+    void getByScreeningId_shouldReturnEmptyList_whenNoBookingsFound() {
+        Long screeningId = 1L;
+        when(bookingRepository.getByScreeningId(screeningId)).thenReturn(Collections.emptyList());
+
+        List<BookingResponse> bookings = bookingService.getByScreeningId(screeningId);
+
+        assertNotNull(bookings);
+        assertTrue(bookings.isEmpty());
+
+        verify(bookingRepository).getByScreeningId(screeningId);
+    }
+
+    @Test
+    void getByScreeningId_shouldThrowIllegalArgumentException_whenIdIsNull() {
+        assertThrows(IllegalArgumentException.class, () -> {
+            bookingService.getByScreeningId(null);
+        });
+
+        verifyNoInteractions(bookingRepository);
+    }
+
+    @Test
+    void getByScreeningId_shouldThrowIllegalArgumentException_whenIdIsLessThanOne() {
+        assertThrows(IllegalArgumentException.class, () -> {
+            bookingService.getByScreeningId(0L);
+        });
+
+        verifyNoInteractions(bookingRepository);
     }
 
     @Test
