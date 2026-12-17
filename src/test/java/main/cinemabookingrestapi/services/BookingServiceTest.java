@@ -18,10 +18,7 @@ import main.cinemabookingrestapi.exception.screeningException.ScreeningAlreadySt
 import main.cinemabookingrestapi.exception.seatException.DuplicateSeatException;
 import main.cinemabookingrestapi.exception.seatException.InvalidSeatException;
 import main.cinemabookingrestapi.exception.seatException.SeatAlreadyBookedException;
-import main.cinemabookingrestapi.repository.BookingRepository;
-import main.cinemabookingrestapi.repository.CustomerRepository;
-import main.cinemabookingrestapi.repository.HallRepository;
-import main.cinemabookingrestapi.repository.ScreeningRepository;
+import main.cinemabookingrestapi.repository.*;
 import main.cinemabookingrestapi.service.BookingService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -52,6 +49,9 @@ public class BookingServiceTest {
 
     @Mock
     private ScreeningRepository screeningRepository;
+
+    @Mock
+    private MovieRepository movieRepository;
 
     @Mock
     private HallRepository hallRepository;
@@ -305,7 +305,6 @@ public class BookingServiceTest {
 
     @Test
     void addBooking_shouldReturnBookingResponse() {
-
         when(clock.getZone()).thenReturn(ZoneId.systemDefault());
 
         CreateBookingRequest request = new CreateBookingRequest(1L, 1L, List.of("A1", "A2", "A3"));
@@ -496,9 +495,205 @@ public class BookingServiceTest {
     }
 
     @Test
+    void addBooking_shouldThrowIllegalArgumentException_whenSeatsListIsEmpty() {
+        CreateBookingRequest request = new CreateBookingRequest(1L, 1L, Collections.emptyList());
+
+        assertThrows(IllegalArgumentException.class, () -> bookingService.addBooking(request));
+
+        verifyNoInteractions(bookingRepository);
+    }
+
+    @Test
+    void addBooking_shouldThrowIllegalArgumentException_whenSeatsListIsNull() {
+        CreateBookingRequest request = new CreateBookingRequest(1L, 1L, null);
+
+        assertThrows(IllegalArgumentException.class, () -> bookingService.addBooking(request));
+
+        verifyNoInteractions(bookingRepository);
+    }
+
+    @Test
+    void addBooking_shouldThrowInvalidSeatException_whenSeatNumberExceedsSeatsPerRow() {
+        Customer customer = createCustomer();
+        Screening screening = createScreening();
+        Hall hall = new Hall(screening.getHallId(), "Red Hall", 10, 10, true);
+        CreateBookingRequest request = new CreateBookingRequest(
+                customer.getId(), screening.getId(), List.of("A11")
+        );
+
+        when(customerRepository.getById(customer.getId())).thenReturn(Optional.of(customer));
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(hall));
+
+        assertThrows(InvalidSeatException.class, () -> bookingService.addBooking(request));
+
+        verify(bookingRepository, never()).addBooking(any(Booking.class));
+    }
+
+    @Test
+    void addBooking_shouldSucceed_whenBookingExactlySixSeats() {
+        Customer customer = createCustomer();
+        Hall hall = createHall();
+        Screening screening = createScreening();
+        List<String> sixSeats = List.of("A1", "A2", "A3", "A4", "A5", "A6");
+        CreateBookingRequest request = new CreateBookingRequest(customer.getId(), screening.getId(), sixSeats);
+
+        when(customerRepository.getById(customer.getId())).thenReturn(Optional.of(customer));
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(hall));
+        when(bookingRepository.getAll()).thenReturn(Collections.emptyList());
+        when(bookingRepository.addBooking(any(Booking.class))).thenAnswer(invocation -> {
+            Booking b = invocation.getArgument(0);
+            b.setId(1L);
+            return b;
+        });
+
+        CreateBookingResponse result = bookingService.addBooking(request);
+
+        ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
+        verify(bookingRepository).addBooking(captor.capture());
+        Booking savedBooking = captor.getValue();
+
+        BigDecimal expectedTotalPrice = BigDecimal.valueOf(600.00);
+
+        assertEquals(6, savedBooking.getSeats().size());
+        assertEquals(sixSeats, savedBooking.getSeats());
+        assertEquals(
+                0,
+                expectedTotalPrice.compareTo(savedBooking.getTotalPrice()),
+                () -> "Expected totalPrice=" + expectedTotalPrice + ", but got=" + savedBooking.getTotalPrice()
+        );
+        assertEquals(BookingStatus.ACTIVE, savedBooking.getStatus());
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals(
+                0,
+                expectedTotalPrice.compareTo(result.getTotalPrice()),
+                () -> "Expected totalPrice=" + expectedTotalPrice + ", but got=" + result.getTotalPrice()
+        );
+    }
+
+    @Test
+    void addBooking_shouldSucceed_whenBookingSeatInRowAfterZ() {
+        Customer customer = createCustomer();
+        Screening screening = createScreening();
+        Hall largeHall = new Hall(screening.getHallId(), "Mega Hall", 30, 20, true);
+        List<String> seatsAfterZ = List.of("AA1", "AB5");
+        CreateBookingRequest request = new CreateBookingRequest(
+                customer.getId(), screening.getId(), seatsAfterZ
+        );
+
+        when(customerRepository.getById(customer.getId())).thenReturn(Optional.of(customer));
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(largeHall));
+        when(bookingRepository.addBooking(any(Booking.class))).thenAnswer(invocation -> {
+            Booking b = invocation.getArgument(0);
+            b.setId(1L);
+            return b;
+        });
+
+        CreateBookingResponse result = bookingService.addBooking(request);
+
+        ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
+        verify(bookingRepository).addBooking(captor.capture());
+        Booking savedBooking = captor.getValue();
+
+        assertEquals(seatsAfterZ, savedBooking.getSeats());
+        assertEquals(BookingStatus.ACTIVE, savedBooking.getStatus());
+
+        assertNotNull(result);
+        assertEquals(1L, result.getId());
+        assertEquals(BookingStatus.ACTIVE, result.getStatus());
+    }
+
+    @Test
+    void addBooking_shouldThrowException_whenOneOfMultipleSeatsIsAlreadyBooked() {
+        Long customerId = 1L;
+        Long screeningId = 1L;
+
+        Customer customer = createCustomer();
+        Hall hall = createHall();
+        Screening screening = createScreening();
+        CreateBookingRequest request = new CreateBookingRequest(
+                customer.getId(), screening.getId(), List.of("A1", "A2", "A3")
+        );
+
+        Booking existingActiveBooking = new Booking(
+                10L,
+                2L,
+                screening.getId(),
+                List.of("A2", "B5"),
+                BigDecimal.valueOf(60.00),
+                LocalDateTime.now(clock).minusHours(2),
+                null,
+                BookingStatus.ACTIVE
+        );
+
+        when(customerRepository.getById(customerId)).thenReturn(Optional.of(customer));
+        when(screeningRepository.getById(screeningId)).thenReturn(Optional.of(screening));
+
+        when(hallRepository.getById(1L)).thenReturn(Optional.of(hall));
+        when(bookingRepository.getAll()).thenReturn(List.of(existingActiveBooking));
+
+        assertThrows(SeatAlreadyBookedException.class, () -> bookingService.addBooking(request));
+
+        verify(bookingRepository, never()).addBooking(any(Booking.class));
+    }
+
+    @Test
+    void addBooking_shouldSucceed_whenSeatWasPreviouslyCancelled() {
+        Customer customer = createCustomer();
+        Hall hall = createHall();
+        Screening screening = createScreening();
+        List<String> seats = List.of("A1", "A2");
+        CreateBookingRequest request = new CreateBookingRequest(customer.getId(), screening.getId(), seats);
+
+        Booking cancelledBooking = new Booking(
+                10L,
+                2L,
+                screening.getId(),
+                List.of("A1", "A2"),
+                BigDecimal.valueOf(200.00),
+                LocalDateTime.now(clock).minusHours(3),
+                LocalDateTime.now(clock).minusHours(1),
+                BookingStatus.CANCELLED
+        );
+
+        when(customerRepository.getById(customer.getId())).thenReturn(Optional.of(customer));
+        when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
+        when(hallRepository.getById(screening.getHallId())).thenReturn(Optional.of(hall));
+        when(bookingRepository.getAll()).thenReturn(List.of(cancelledBooking));
+        when(bookingRepository.addBooking(any(Booking.class))).thenAnswer(invocation -> {
+            Booking b = invocation.getArgument(0);
+            b.setId(11L);
+            return b;
+        });
+
+        CreateBookingResponse result = bookingService.addBooking(request);
+
+        ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
+        verify(bookingRepository).addBooking(captor.capture());
+        Booking savedBooking = captor.getValue();
+
+        assertEquals(customer.getId(), savedBooking.getCustomerId());
+        assertEquals(screening.getId(), savedBooking.getScreeningId());
+        assertEquals(seats, savedBooking.getSeats());
+        assertEquals(0, BigDecimal.valueOf(200.00).compareTo(savedBooking.getTotalPrice()));
+        assertEquals(LocalDateTime.now(clock), savedBooking.getCreateAt());
+        assertNull(savedBooking.getCancelledAt());
+        assertEquals(BookingStatus.ACTIVE, savedBooking.getStatus());
+
+        assertNotNull(result);
+        assertEquals(11L, result.getId());
+        assertEquals(BookingStatus.ACTIVE, result.getStatus());
+    }
+
+    @Test
     void cancelBooking_shouldReturnBookingResponse() {
         Booking booking = createBooking();
         Screening screening = createScreening();
+        LocalDateTime expectedCancelledAt = LocalDateTime.now(clock);
 
         when(bookingRepository.getById(booking.getId())).thenReturn(Optional.of(booking));
         when(screeningRepository.getById(screening.getId())).thenReturn(Optional.of(screening));
@@ -507,15 +702,20 @@ public class BookingServiceTest {
 
         CancelBookingResponse response = bookingService.cancelBooking(booking.getId());
 
+        ArgumentCaptor<Booking> captor = ArgumentCaptor.forClass(Booking.class);
+        verify(bookingRepository).cancelBooking(eq(booking.getId()), captor.capture());
+        Booking passedBooking = captor.getValue();
+
+        assertEquals(BookingStatus.CANCELLED, passedBooking.getStatus());
+        assertEquals(expectedCancelledAt, passedBooking.getCancelledAt());
+
         assertNotNull(response);
         assertEquals(BookingStatus.CANCELLED, response.getStatus());
-        assertNotNull(response.getCancelledAt());
+        assertEquals(expectedCancelledAt, response.getCancelledAt());
 
         verify(bookingRepository).getById(booking.getId());
         verify(screeningRepository).getById(booking.getScreeningId());
-        verify(bookingRepository).cancelBooking(eq(booking.getId()), any(Booking.class));
     }
-
 
     @Test
     void cancelBooking_shouldThrowBookingNotFoundException_whenBookingNotFound() {

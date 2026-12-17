@@ -2,6 +2,7 @@ package main.cinemabookingrestapi.repositories;
 
 import main.cinemabookingrestapi.entity.Booking;
 import main.cinemabookingrestapi.entity.BookingStatus;
+import main.cinemabookingrestapi.entity.Customer;
 import main.cinemabookingrestapi.repository.json.JsonBookingRepository;
 import main.cinemabookingrestapi.repository.json.JsonMaxIdRepository;
 import org.junit.jupiter.api.BeforeEach;

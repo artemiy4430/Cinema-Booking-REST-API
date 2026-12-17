@@ -1,6 +1,7 @@
 package main.cinemabookingrestapi.repositories;
 
 
+import main.cinemabookingrestapi.entity.Movie;
 import main.cinemabookingrestapi.entity.Screening;
 import main.cinemabookingrestapi.repository.json.JsonMaxIdRepository;
 import main.cinemabookingrestapi.repository.json.JsonScreeningRepository;
@@ -122,6 +123,30 @@ public class JsonScreeningRepositoryTest {
         boolean result = repository.removeScreening(screening.getId());
 
         assertTrue(result);
+    }
+
+    @Test
+    void deleteScreening_shouldRemoveScreeningFromFile() {
+        Screening screening1 = repository.addScreening(createScreening());
+        Screening screening2 = repository.addScreening(new Screening(
+                2L,
+                2L,
+                2L,
+                LocalDateTime.of(2026, 11, 18, 14, 0),
+                LocalDateTime.of(2026, 11, 18, 16, 42),
+                new BigDecimal("300.00"),
+                true
+        ));
+
+        boolean deleted = repository.removeScreening(screening1.getId());
+
+        assertTrue(deleted);
+        assertTrue(repository.getById(screening1.getId()).isEmpty());
+
+        List<Screening> screeningsInFile = repository.readEntities();
+
+        assertEquals(1, screeningsInFile.size());
+        assertEquals(screening2.getId(), screeningsInFile.get(0).getId());
     }
 
     private Screening createScreening() {

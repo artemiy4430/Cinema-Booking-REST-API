@@ -128,12 +128,13 @@ public class JsonHallRepositoryTest {
     void updateHall_shouldReturnOptionalOfUpdatedHall() {
         Hall hall = createHall();
         repository.addHall(hall);
+
         Hall updatedHall = new Hall(
                 hall.getId(),
                 "VIP Red Hall",
                 6,
                 10,
-                true
+                false
         );
 
         Optional<Hall> hallOptional = repository.updateHall(hall.getId(), updatedHall);
@@ -143,8 +144,14 @@ public class JsonHallRepositoryTest {
         assertEquals(updatedHall.getId(), hallOptional.get().getId());
         assertEquals(updatedHall.getName(), hallOptional.get().getName());
 
-        Hall loadedHall = repository.getById(hall.getId()).orElseThrow();
-        assertEquals("VIP Red Hall", loadedHall.getName());
+        List<Hall> hallsInFile = repository.readEntities();
+        assertEquals(1, hallsInFile.size());
+        Hall persisted = hallsInFile.get(0);
+        assertEquals(hall.getId(), persisted.getId());
+        assertEquals("VIP Red Hall", persisted.getName());
+        assertEquals(6, persisted.getRows());
+        assertEquals(10, persisted.getSeatsPerRow());
+        assertFalse(persisted.isActive());
     }
 
     @Test
@@ -164,6 +171,41 @@ public class JsonHallRepositoryTest {
         boolean result = repository.removeHall(hall.getId());
 
         assertTrue(result);
+    }
+
+    @Test
+    void deleteHall_shouldRemoveHallFromFile() {
+        Hall hall1 = repository.addHall(new Hall(null, "Red Hall", 10, 15, true));
+        Hall hall2 = repository.addHall(new Hall(null, "Blue Hall", 8, 12, true));
+        boolean deleted = repository.removeHall(hall1.getId());
+
+        assertTrue(deleted);
+        assertTrue(repository.getById(hall1.getId()).isEmpty());
+
+        List<Hall> hallsInFile = repository.readEntities();
+        assertEquals(1, hallsInFile.size());
+        assertEquals(hall2.getId(), hallsInFile.get(0).getId());
+    }
+
+    @Test
+    void getByName_shouldReturnHall_whenHallWithNameExists() {
+        repository.addHall(new Hall(null, "Red Hall", 10, 15, true));
+        repository.addHall(new Hall(null, "Blue Hall", 8, 12, true));
+
+        Optional<Hall> result = repository.getByName("Red Hall");
+
+        assertTrue(result.isPresent());
+        assertEquals("Red Hall", result.get().getName());
+        assertEquals(10, result.get().getRows());
+    }
+
+    @Test
+    void getByName_shouldReturnEmptyOptional_whenHallDoesNotExist() {
+        repository.addHall(new Hall(null, "Red Hall", 10, 15, true));
+
+        Optional<Hall> result = repository.getByName("unknown name");
+
+        assertTrue(result.isEmpty());
     }
 
     private Hall createHall() {

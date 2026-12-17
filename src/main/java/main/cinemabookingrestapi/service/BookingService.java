@@ -74,6 +74,9 @@ public class BookingService {
 
     public CreateBookingResponse addBooking(CreateBookingRequest request) {
         if (request == null) throw new IllegalArgumentException();
+        if (request.getSeats() == null || request.getSeats().isEmpty()) {
+            throw new IllegalArgumentException();
+        }
         if (request.getSeats() != null && request.getSeats().size() > 6) {
             throw new IllegalArgumentException("Cannot book more than 6 seats per booking");
         }
@@ -157,6 +160,7 @@ public class BookingService {
                     .orElseThrow(() -> new BookingNotFoundException(bookingId));
 
             return CancelBookingResponse.fromEntity(updatedBooking);
+
         }
     }
 

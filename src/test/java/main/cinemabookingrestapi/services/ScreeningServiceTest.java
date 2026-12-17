@@ -333,6 +333,47 @@ public class ScreeningServiceTest {
     }
 
     @Test
+    void addScreening_shouldSucceed_whenOverlappingTimeIsInDifferentHall() {
+        Long movieId = 1L;
+        Long firstHallId = 1L;
+        Long secondHallId = 2L;
+        LocalDateTime existingStart = LocalDateTime.now().plusDays(1).withHour(14).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime overlappingStart = existingStart.plusHours(1);
+
+        Movie movie = new Movie(movieId, "Avatar", "Sci-Fi", 120, 12, BigDecimal.valueOf(30.00), true);
+        Hall secondHall = new Hall(secondHallId, "Blue Hall", 10, 15, true);
+        Screening existingScreeningInFirstHall = new Screening(10L, movieId, firstHallId, existingStart, existingStart.plusHours(2), BigDecimal.valueOf(200.0), true);
+
+        CreateScreeningRequest request = new CreateScreeningRequest(movieId, secondHallId, overlappingStart,  BigDecimal.valueOf(200.0));
+
+        when(movieRepository.getById(movieId)).thenReturn(Optional.of(movie));
+        when(hallRepository.getById(secondHallId)).thenReturn(Optional.of(secondHall));
+        when(screeningRepository.getAll()).thenReturn(List.of(existingScreeningInFirstHall));
+        when(screeningRepository.addScreening(any(Screening.class))).thenAnswer(invocation -> {
+            Screening s = invocation.getArgument(0);
+            s.setId(11L);
+            return s;
+        });
+
+        ScreeningResponse result = screeningService.addScreening(request);
+
+        ArgumentCaptor<Screening> captor = ArgumentCaptor.forClass(Screening.class);
+        verify(screeningRepository).addScreening(captor.capture());
+        Screening savedScreening = captor.getValue();
+
+        assertEquals(movieId, savedScreening.getMovieId());
+        assertEquals(secondHallId, savedScreening.getHallId());
+        assertEquals(overlappingStart, savedScreening.getStartAt());
+        assertTrue(savedScreening.isActive());
+
+        assertNotNull(result);
+        assertEquals(11L, result.getId());
+        assertEquals(movieId, result.getMovieId());
+        assertEquals(secondHallId, result.getHallId());
+        assertEquals(overlappingStart, result.getStartTime());
+    }
+
+    @Test
     void getFilteredScreenings_shouldThrowIllegalArgumentException_whenRequestIsNull() {
         assertThrows(IllegalArgumentException.class, () -> screeningService.getFilteredScreenings(null));
 

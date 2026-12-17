@@ -1,6 +1,7 @@
 package main.cinemabookingrestapi.repositories;
 
 import main.cinemabookingrestapi.entity.Customer;
+import main.cinemabookingrestapi.entity.Screening;
 import main.cinemabookingrestapi.repository.json.JsonCustomerRepository;
 import main.cinemabookingrestapi.repository.json.JsonMaxIdRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,7 +12,9 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.assertj.core.api.Assertions.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -185,6 +188,24 @@ public class JsonCustomerRepositoryTest {
         assertTrue(result);
     }
 
+    @Test
+    void deleteCustomer_shouldRemoveCustomerFromFile() {
+        Customer customer1 = repository.addCustomer(createCustomer());
+        Customer customer2 = repository.addCustomer(new Customer(
+                2L, "Pavel", "Petrov",
+                "petrov@gmail.com", "+48225476856", true
+        ));
+
+        boolean deleted = repository.removeCustomer(customer1.getId());
+
+        assertTrue(deleted);
+        assertTrue(repository.getById(customer1.getId()).isEmpty());
+
+        List<Customer> customersInFile = repository.readEntities();
+
+        assertEquals(1, customersInFile.size());
+        assertEquals(customer2.getId(), customersInFile.get(0).getId());
+    }
 
     private Customer createCustomer() {
         return new Customer(1L, "Ivan", "Ivanov",

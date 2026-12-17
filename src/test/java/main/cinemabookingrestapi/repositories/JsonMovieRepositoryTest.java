@@ -1,5 +1,6 @@
 package main.cinemabookingrestapi.repositories;
 
+import main.cinemabookingrestapi.entity.Hall;
 import main.cinemabookingrestapi.repository.json.JsonMaxIdRepository;
 import tools.jackson.databind.json.JsonMapper;
 import main.cinemabookingrestapi.entity.Movie;
@@ -128,6 +129,7 @@ public class JsonMovieRepositoryTest {
     void updateMovie_shouldReturnOptionalOfUpdatedMovie() {
         Movie movie = createMovie();
         repository.addMovie(movie);
+
         Movie updatedMovie = new Movie(
                 movie.getId(),
                 "Avatar: The Way of Water",
@@ -135,7 +137,7 @@ public class JsonMovieRepositoryTest {
                 192,
                 12,
                 new BigDecimal("350.00"),
-                true
+                false
         );
 
         Optional<Movie> movieOptional = repository.updateMovie(movie.getId(), updatedMovie);
@@ -145,8 +147,14 @@ public class JsonMovieRepositoryTest {
         assertEquals(updatedMovie.getId(), movieOptional.get().getId());
         assertEquals(updatedMovie.getTitle(), movieOptional.get().getTitle());
 
-        Movie loadedMovie = repository.getById(movie.getId()).orElseThrow();
-        assertEquals("Avatar: The Way of Water", loadedMovie.getTitle());
+      List<Movie> moviesInFile = repository.readEntities();
+        assertEquals(1, moviesInFile.size());
+        Movie persisted = moviesInFile.get(0);
+        assertEquals(movie.getId(), persisted.getId());
+        assertEquals("Avatar: The Way of Water", persisted.getTitle());
+        assertEquals(192, persisted.getDurationMinutes());
+        assertEquals(12, persisted.getAgeRating());
+        assertFalse(persisted.isActive());
     }
 
     @Test
@@ -166,6 +174,28 @@ public class JsonMovieRepositoryTest {
         boolean result = repository.removeMovie(movie.getId());
 
         assertTrue(result);
+    }
+
+    @Test
+    void deleteMovie_shouldRemoveMovieFromFile() {
+        Movie movie1 = repository.addMovie(createMovie());
+        Movie movie2 = repository.addMovie(new Movie(
+                2L,
+                "Title",
+                "Action",
+                182,
+                14,
+                new BigDecimal("500.00"),
+                true));
+        boolean deleted = repository.removeMovie(movie1.getId());
+
+        assertTrue(deleted);
+        assertTrue(repository.getById(movie1.getId()).isEmpty());
+
+        List<Movie> moviesInFile = repository.readEntities();
+
+        assertEquals(1, moviesInFile.size());
+        assertEquals(movie2.getId(), moviesInFile.get(0).getId());
     }
 
     private Movie createMovie() {
